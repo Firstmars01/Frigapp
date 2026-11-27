@@ -1,0 +1,17 @@
+{
+  "name": "frigapp",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "setup:deps": "expo install expo-router expo-sqlite expo-secure-store expo-camera expo-notifications expo-file-system expo-sharing expo-document-picker expo-constants expo-linking expo-status-bar expo-system-ui react react-native react-native-safe-area-context react-native-screens @expo/vector-icons @react-native-community/datetimepicker zod && expo install typescript @types/react -- --save-dev",
+    "typecheck": "tsc --noEmit",
+    "android:prebuild": "expo prebuild --platform android --clean",
+    "doctor": "npx expo-doctor@latest"
+  },
+  "dependencies": {
+    "expo": "~58.0.0"
+  }
+}

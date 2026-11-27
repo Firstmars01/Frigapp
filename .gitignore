@@ -1,0 +1,29 @@
+# Dépendances
+node_modules/
+
+# Expo / build (dossiers natifs régénérés par "expo prebuild")
+.expo/
+dist/
+web-build/
+android/
+ios/
+expo-env.d.ts
+
+# Binaires générés
+*.apk
+*.aab
+
+# Secrets : ne jamais versionner
+.env
+.env.*
+*.keystore
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+
+# Divers
+npm-debug.*
+yarn-error.*
+.DS_Store

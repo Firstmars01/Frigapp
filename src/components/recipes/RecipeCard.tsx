@@ -1,0 +1,71 @@
+/**
+ * Fichier : RecipeCard.tsx
+ * Rôle : fiche d'une recette générée, avec les boutons "J'ai cuisiné cette recette" et "Sauvegarder".
+ */
+import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
+import type { Palette } from '@/constants/Colors';
+import { usePalette, useThemedStyles } from '@/hooks/useTheme';
+import type { GeneratedRecipe } from '@/types/Recipe';
+import { AppButton } from '@/components/common/AppButton';
+import { RecipeDetails } from '@/components/recipes/RecipeDetails';
+
+interface RecipeCardProps {
+  recipe: GeneratedRecipe;
+  cooked: boolean;
+  saved: boolean;
+  onCook: () => void;
+  onSave: () => void;
+}
+
+/**
+ * Fiche recette.
+ * @param props recette, états et actions
+ * @returns élément
+ */
+export function RecipeCard({ recipe, cooked, saved, onCook, onSave }: RecipeCardProps) {
+  const palette = usePalette();
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>{recipe.title}</Text>
+      <View style={styles.metaRow}>
+        <Ionicons name="time-outline" size={16} color={palette.textMuted} />
+        <Text style={styles.meta}>{recipe.prepTimeMinutes} min</Text>
+        <Ionicons name="leaf-outline" size={16} color={palette.textMuted} />
+        <Text style={styles.meta}>Anti-gaspi : {recipe.urgencyScore}/100</Text>
+      </View>
+      <RecipeDetails ingredients={recipe.ingredientsUsed} steps={recipe.steps} />
+      <View style={styles.actions}>
+        <AppButton
+          label={cooked ? 'Stock mis à jour' : "J'ai cuisiné cette recette"}
+          icon="restaurant-outline"
+          variant="primary"
+          disabled={cooked}
+          onPress={onCook}
+        />
+        <AppButton
+          label={saved ? 'Sauvegardée' : 'Sauvegarder'}
+          icon={saved ? 'bookmark' : 'bookmark-outline'}
+          disabled={saved}
+          onPress={onSave}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Crée les styles.
+ * @param palette palette courante
+ * @returns styles
+ */
+function createStyles(palette: Palette) {
+  return StyleSheet.create({
+    card: { gap: 8, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
+    title: { fontSize: 17, fontWeight: '700', color: palette.text },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    meta: { fontSize: 13, color: palette.textMuted, marginRight: 8 },
+    actions: { gap: 8, marginTop: 8 },
+  });
+}

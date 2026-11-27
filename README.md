@@ -1,0 +1,161 @@
+# Frigapp
+
+Application Android personnelle de gestion d'inventaire alimentaire (frigo, congélateur, placards, épices) avec génération de recettes anti-gaspi par IA.
+
+- Stockage 100 % local (SQLite), aucun serveur, coût de fonctionnement : 0 €.
+- IA en mode **BYOK** (« Bring Your Own Key ») : chaque utilisateur saisit sa propre clé Google Gemini gratuite au premier démarrage.
+- L'inventaire, le scan de codes-barres, la liste de courses et les rappels fonctionnent sans IA.
+
+## Fonctionnalités
+
+| Onglet | Contenu |
+|---|---|
+| **Inventaire** | Filtres (Tous, Urgents J-3, Frigo, Congélateur, Placard, Épices & Condiments), badges de péremption rouge/orange/vert, boutons + / -, édition, suppression, ajout manuel avec calendrier et option « article permanent ». Les articles épuisés restent grisés (« À racheter ») avec un bouton panier. |
+| **Scanner** | Mode code-barres (Open Food Facts, sans IA) avec formulaire de confirmation. Mode photo ticket ou frigo (Gemini Vision) avec liste de validation à cocher avant un ajout groupé. Les dates de péremption sont toujours saisies à la main. |
+| **Recettes IA** | 3 recettes générées à partir du stock, avec mode Anti-Gaspi, temps maximum et envie libre. Bouton « J'ai cuisiné cette recette » (déstockage automatique) et bouton « Sauvegarder ». Sous-onglet **Favoris**. |
+| **Courses** | Ajout manuel ou depuis un article épuisé, cases à cocher, et « Ranger » : les produits cochés passent dans l'inventaire. |
+| **Réglages** | Clé API (saisie masquée, test, suppression, choix du modèle), rappels à 9h00 deux jours avant la date, export et import JSON avec fusion sans doublon. |
+
+## Technologies
+
+- React Native avec **Expo SDK 58**, TypeScript strict, Expo Router (onglets)
+- `expo-sqlite` (base locale), `expo-secure-store` (clé API chiffrée)
+- `expo-camera` (codes-barres et photos), `expo-notifications` (rappels locaux)
+- `expo-file-system`, `expo-sharing`, `expo-document-picker` (sauvegarde)
+- `@react-native-community/datetimepicker` (calendrier natif Android)
+- `zod` (validation des réponses IA et des fichiers importés)
+- API publique Open Food Facts, API Google Gemini (appels `fetch` directs)
+- GitHub Actions pour compiler l'APK
+
+## Arborescence
+
+```
+Frigapp/
+├── app/                              Écrans (Expo Router)
+│   ├── _layout.tsx                   Initialisation (base, notifications), thème
+│   ├── onboarding.tsx                Saisie de la clé API au démarrage
+│   └── (tabs)/
+│       ├── _layout.tsx               Barre d'onglets, redirection vers l'accueil
+│       ├── index.tsx                 Inventaire
+│       ├── scanner.tsx               Scanner (code-barres / photo IA)
+│       ├── recipes.tsx               Recettes IA (Générer / Favoris)
+│       ├── shopping.tsx              Liste de courses
+│       └── settings.tsx              Réglages
+├── src/
+│   ├── components/                   Interface réutilisable
+│   │   ├── common/                   Boutons, pastilles, champs, modale, sections...
+│   │   ├── inventory/                Ligne d'article, badge, +/-, formulaire, filtres
+│   │   ├── scanner/                  Caméra code-barres, capture photo, validation IA
+│   │   ├── recipes/                  Filtres, fiche recette, générateur, favoris
+│   │   ├── shopping/                 Ligne de courses, formulaire
+│   │   └── settings/                 Clé API, notifications, sauvegarde
+│   ├── database/                     Accès aux données (requêtes préparées)
+│   │   ├── Database.ts               Connexion unique + migrations versionnées
+│   │   ├── PantryRepository.ts
+│   │   ├── RecipeRepository.ts
+│   │   ├── ShoppingRepository.ts
+│   │   └── SettingsRepository.ts
+│   ├── services/                     Logique métier
+│   │   ├── gemini/                   Client HTTP, consignes, validation, service IA
+│   │   ├── backup/                   Format, fusion et export/import JSON
+│   │   ├── ApiKeyStore.ts            Clé API dans SecureStore
+│   │   ├── InventoryService.ts       Ajout, modification, quantité, suppression
+│   │   ├── RecipeService.ts          Génération, déstockage, favoris
+│   │   ├── ShoppingService.ts        Liste de courses
+│   │   ├── NotificationService.ts    Rappels de péremption
+│   │   ├── OpenFoodFactsService.ts   Recherche par code-barres
+│   │   ├── PantryValidation.ts       Validation des formulaires
+│   │   └── OnboardingState.ts        Choix « Plus tard » (session)
+│   ├── hooks/                        useTheme, useFocusData, useApiKey, useScreenFocus
+│   ├── types/                        Pantry, Recipe, Shopping
+│   ├── utils/                        Dates, nettoyage, conversions, erreurs, HTTP...
+│   └── constants/                    Catégories, unités, couleurs, configuration
+├── .github/workflows/android-apk.yml Compilation de l'APK sur GitHub (livré à la racine, à déplacer)
+├── app.json  ·  package.json  ·  tsconfig.json  ·  .gitignore
+└── README.md
+```
+
+**Principe :** les écrans (`app/`) appellent des composants et des services. Les services valident les données, puis appellent les repositories, seuls autorisés à écrire en SQL.
+
+## Modèle de données (`pantry.db`)
+
+- `pantry_items` : inventaire. Les zones, unités et booléens sont protégés par des contraintes `CHECK`.
+- `saved_recipes` : recettes favorites (ingrédients et étapes en JSON).
+- `shopping_items` : liste de courses (lien facultatif vers l'article d'origine).
+- `app_settings` : réglages non sensibles (rappels activés, modèle IA choisi).
+
+## Installation (sur ton PC)
+
+Prérequis : Node.js 22 LTS et Git. Pour tester directement sur ton téléphone, installe aussi Android Studio ou utilise l'APK généré par GitHub.
+
+```bash
+cd Frigapp
+npm install                 # installe Expo SDK 58
+npm run setup:deps          # installe les autres dépendances aux versions compatibles avec le SDK
+npm run typecheck           # vérifie le typage TypeScript
+npm run doctor              # vérifie la cohérence du projet Expo
+```
+
+`npm run setup:deps` utilise `expo install`, qui choisit automatiquement les versions compatibles et les enregistre dans `package.json`. Ces deux fichiers doivent ensuite être versionnés : `package.json` **et** `package-lock.json`.
+
+## Lancement (développement)
+
+```bash
+npx expo run:android        # compile et lance sur un téléphone branché en USB (débogage USB activé) ou un émulateur
+```
+
+Expo Go n'est pas recommandé : certaines fonctions (notifications) y sont limitées.
+
+## Générer l'APK avec GitHub
+
+0. Une seule fois : déplace `android-apk.yml` (à la racine) vers `.github/workflows/android-apk.yml`. Sous Windows (PowerShell, dans le dossier du projet) :
+   ```powershell
+   New-Item -ItemType Directory -Force .github\workflows | Out-Null
+   Move-Item android-apk.yml .github\workflows\android-apk.yml
+   ```
+1. Crée un dépôt **privé** sur GitHub, puis pousse le projet :
+   ```bash
+   git init
+   git add .
+   git commit -m "Frigapp : version initiale"
+   git branch -M main
+   git remote add origin https://github.com/<ton-compte>/frigapp.git
+   git push -u origin main
+   ```
+2. Sur GitHub : onglet **Actions**, puis **Build APK Android**, puis **Run workflow**.
+3. Après environ 15 à 25 minutes, télécharge l'artefact **frigapp-apk** (un zip qui contient l'APK).
+4. Pour une version publiée : `git tag v1.0.0 && git push origin v1.0.0`. L'APK est alors joint à une Release.
+5. Sur le téléphone : ouvre l'APK et autorise l'installation depuis cette source.
+
+L'APK est compilé pour les téléphones récents (arm64). Pour un très vieux téléphone 32 bits, retire `-PreactNativeArchitectures=arm64-v8a` du workflow.
+
+## Exemples d'utilisation
+
+- **Ajouter un yaourt** : Scanner, mode code-barres, puis vise le code. La fiche est pré-remplie : choisis la zone, la quantité et la date, puis Enregistrer.
+- **Après les courses** : Scanner, mode photo, puis photographie le ticket. Décoche les erreurs, corrige les noms et valide. Renseigne ensuite les dates dans l'inventaire.
+- **Ce soir, quoi cuisiner ?** : Recettes IA, Anti-Gaspi activé, 30 min, « Végétarien », puis Générer. Une fois le plat préparé, appuie sur « J'ai cuisiné cette recette » : le stock est mis à jour, et les produits épuisés peuvent être ajoutés aux courses.
+- **Changer de téléphone** : Réglages, Exporter (envoie le fichier sur Drive par exemple). Sur le nouveau téléphone : Réglages, Importer.
+- **Quota IA atteint** : Réglages, Tester la clé API, puis choisis un autre modèle dans la liste.
+
+## Sécurité
+
+| Risque | Protection mise en place |
+|---|---|
+| Fuite de la clé API | Aucune clé dans le code ni dans un `.env`. La clé est saisie par l'utilisateur et stockée chiffrée avec `expo-secure-store` (Android Keystore). Elle est envoyée dans l'en-tête `x-goog-api-key`, jamais dans l'URL, ce qui évite les fuites dans les journaux. Elle n'est jamais affichée, journalisée ni exportée. |
+| Clé invalide enregistrée | La clé est testée (liste des modèles) **avant** d'être enregistrée. Son format est vérifié. |
+| Injection SQL | Toutes les requêtes sont préparées (paramètres `?`). Le seul SQL construit dynamiquement utilise des constantes du code. Des contraintes `CHECK` protègent zones, unités et quantités. |
+| Entrées utilisateur | Nettoyage (caractères de contrôle, espaces), longueurs maximales, quantités bornées, dates ISO vérifiées, codes-barres limités à 8-14 chiffres. |
+| Réponses de l'IA non fiables | Mode JSON imposé avec schéma, puis validation `zod`. Les catégories et unités sont normalisées. Les recettes qui utilisent un ingrédient absent du stock sont rejetées, et un `item_id` inconnu n'est jamais déstocké. |
+| Injection de consignes (prompt injection) | Les consignes demandent d'ignorer toute instruction écrite sur la photo ou dans le champ « envie ». Ce champ est limité à 200 caractères, et la réponse est validée quoi qu'il arrive. |
+| Fichier d'import piégé | Limite de 5 Mo et de 10 000 lignes, JSON vérifié, schéma strict, revalidation de chaque champ, import en transaction (tout ou rien). Les identifiants d'un autre téléphone ne sont pas réutilisés. |
+| Images distantes | Seules les URL HTTPS d'Open Food Facts sont acceptées. |
+| Messages d'erreur | Seuls des messages rédigés pour l'utilisateur sont affichés. Les détails techniques ne sont journalisés qu'en mode développement. |
+| Requêtes bloquées | Délai maximum sur chaque appel réseau (15 s, 90 s pour l'IA). |
+| Sécurité alimentaire | Les produits déjà périmés ne sont jamais proposés à l'IA pour une recette. |
+| Sauvegarde Android | `allowBackup: false` : la base n'est pas copiée par la sauvegarde système. L'export JSON est volontaire. |
+| Permissions | Uniquement la caméra et les notifications. Le micro est explicitement bloqué. |
+| Secrets dans Git | `.gitignore` exclut `.env`, keystores (`*.jks`, `*.keystore`), certificats et APK. |
+| Signature de l'APK | Le workflow signe l'APK avec la clé de debug standard d'Android. Cela suffit pour un usage personnel, mais **ne distribue pas cet APK publiquement** et garde le dépôt privé. Pour une diffusion, crée ta propre clé de signature et stocke-la dans les *Secrets* GitHub. |
+| CI/CD | Le workflow a des droits en lecture seule par défaut (écriture uniquement pour la Release), et `npm ci` installe exactement les versions figées. |
+
+À savoir : l'offre gratuite de Gemini a des quotas, et selon Google, les données envoyées à l'offre gratuite peuvent servir à améliorer ses produits. N'envoie pas de photos contenant des informations personnelles (carte de fidélité nominative, adresse...).

@@ -1,0 +1,100 @@
+/**
+ * Fichier : GeminiMappers.ts
+ * Rôle : validation stricte (zod) et nettoyage des réponses de l'IA avant tout usage.
+ * Une réponse d'IA n'est jamais considérée comme fiable.
+ */
+import { z } from 'zod';
+import { LIMITS } from '@/constants/Config';
+import type { DetectedItem } from '@/types/Pantry';
+import type { GeneratedRecipe, RecipeIngredient } from '@/types/Recipe';
+import { isCategory, parseQuantity, sanitizeText } from '@/utils/Sanitize';
+import { normalizeUnit } from '@/utils/UnitConversion';
+import { GeminiError } from '@/services/gemini/GeminiClient';
+
+const DetectedItemsSchema = z.array(
+  z.object({ name: z.string(), category: z.string(), quantity: z.number(), unit: z.string() }),
+);
+
+const RecipesSchema = z.array(
+  z.object({
+    title: z.string(),
+    prep_time_minutes: z.number(),
+    urgency_score: z.number(),
+    ingredients_used: z.array(
+      z.object({
+        item_id: z.number().nullable().optional(),
+        name: z.string(),
+        quantity_used: z.number(),
+        unit: z.string(),
+      }),
+    ),
+    steps: z.array(z.string()),
+  }),
+);
+
+// Ingrédients tolérés hors inventaire
+const FREE_INGREDIENT = /^(eau|sel)\b/i;
+
+/**
+ * Borne un nombre entier.
+ * @param value valeur
+ * @param min minimum
+ * @param max maximum
+ * @returns entier borné
+ */
+function clampInt(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/**
+ * Valide et nettoie les articles détectés sur une photo.
+ * @param raw JSON renvoyé par l'IA
+ * @returns articles valides
+ */
+export function toDetectedItems(raw: unknown): DetectedItem[] {
+  const parsed = DetectedItemsSchema.safeParse(raw);
+  if (!parsed.success) throw new GeminiError('bad_response', "Réponse de l'IA inattendue. Réessaie.");
+  return parsed.data
+    .map((entry) => ({
+      name: sanitizeText(entry.name, LIMITS.nameMax),
+      category: isCategory(entry.category) ? entry.category : 'Placard',
+      quantity: parseQuantity(entry.quantity) ?? 1,
+      unit: normalizeUnit(entry.unit) ?? 'unité',
+    }))
+    .filter((item) => item.name.length > 0)
+    .slice(0, LIMITS.maxDetectedItems);
+}
+
+/**
+ * Valide les recettes et écarte celles qui utilisent un ingrédient absent de l'inventaire.
+ * @param raw JSON renvoyé par l'IA
+ * @param availableIds identifiants réellement envoyés à l'IA
+ * @returns recettes fiables
+ */
+export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>): GeneratedRecipe[] {
+  const parsed = RecipesSchema.safeParse(raw);
+  if (!parsed.success) throw new GeminiError('bad_response', "Réponse de l'IA inattendue. Réessaie.");
+
+  return parsed.data
+    .map((recipe) => {
+      const ingredients: RecipeIngredient[] = recipe.ingredients_used.map((entry) => ({
+        itemId: typeof entry.item_id === 'number' && availableIds.has(entry.item_id) ? entry.item_id : null,
+        name: sanitizeText(entry.name, LIMITS.nameMax),
+        quantityUsed: parseQuantity(entry.quantity_used) ?? 0,
+        unit: sanitizeText(entry.unit, 20),
+      }));
+      return {
+        title: sanitizeText(recipe.title, 120),
+        prepTimeMinutes: clampInt(recipe.prep_time_minutes, 1, 600),
+        urgencyScore: clampInt(recipe.urgency_score, 0, 100),
+        ingredientsUsed: ingredients,
+        steps: recipe.steps.map((step) => sanitizeText(step, LIMITS.stepMax)).filter(Boolean).slice(0, 30),
+      };
+    })
+    .filter(
+      (recipe) =>
+        recipe.title.length > 0 &&
+        recipe.steps.length > 0 &&
+        recipe.ingredientsUsed.every((i) => i.itemId !== null || FREE_INGREDIENT.test(i.name)),
+    );
+}
