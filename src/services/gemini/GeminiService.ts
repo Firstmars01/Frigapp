@@ -1,6 +1,7 @@
 /**
  * Fichier : GeminiService.ts
- * Rôle : fonctionnalités IA de haut niveau (test et enregistrement de la clé, choix du modèle,
+ * Rôle : fonctionnalités IA de haut niveau (test et enregistrement de la clé, choix
+ * automatique d'un modèle qui répond vraiment, bascule vers un autre modèle en cas de panne,
  * analyse de photo, génération de recettes).
  */
 import { LIMITS, SETTING_KEYS } from '@/constants/Config';
@@ -9,7 +10,14 @@ import type { DetectedItem, PantryItem } from '@/types/Pantry';
 import type { GeneratedRecipe, RecipeRequest } from '@/types/Recipe';
 import { isValidModelName } from '@/utils/Sanitize';
 import { getApiKey, normalizeApiKey, saveApiKey } from '@/services/ApiKeyStore';
-import { GeminiError, generateJson, listModels, pickDefaultModel } from '@/services/gemini/GeminiClient';
+import {
+  GeminiError,
+  generateJson,
+  listModels,
+  probeModel,
+  rankModels,
+  type GeminiErrorKind,
+} from '@/services/gemini/GeminiClient';
 import { toDetectedItems, toGeneratedRecipes } from '@/services/gemini/GeminiMappers';
 import {
   RECIPES_RESPONSE_SCHEMA,
@@ -24,6 +32,11 @@ export interface KeyCheckResult {
   models: string[];
   selectedModel: string | null;
 }
+
+// Nombre maximum de modèles testés à la suite (chaque test consomme une petite requête)
+const MAX_PROBES = 5;
+// Erreurs pour lesquelles un autre modèle a des chances de fonctionner
+const FALLBACK_KINDS: ReadonlySet<GeminiErrorKind> = new Set(['server', 'quota', 'region', 'model']);
 
 /**
  * Lit le modèle choisi.
@@ -44,20 +57,29 @@ export async function selectModel(model: string): Promise<void> {
 }
 
 /**
- * Garde le modèle actuel s'il est encore disponible, sinon en choisit un automatiquement.
+ * Trouve un modèle qui répond réellement, en commençant par le modèle actuel,
+ * puis dans l'ordre de fiabilité (flash-lite d'abord), et l'enregistre.
+ * @param apiKey clé de l'utilisateur
  * @param models modèles disponibles
- * @returns modèle retenu ou null
+ * @param exclude modèle à ne pas retenter (celui qui vient d'échouer)
+ * @returns modèle retenu, ou null si aucun ne répond
  */
-async function ensureModel(models: string[]): Promise<string | null> {
+async function findWorkingModel(apiKey: string, models: string[], exclude?: string): Promise<string | null> {
   const current = await getSelectedModel();
-  if (current && models.includes(current)) return current;
-  const chosen = pickDefaultModel(models);
-  if (chosen) await selectModel(chosen);
-  return chosen;
+  const ranked = rankModels(models);
+  const ordered = current && models.includes(current) ? [current, ...ranked.filter((m) => m !== current)] : ranked;
+  const candidates = ordered.filter((model) => model !== exclude).slice(0, MAX_PROBES);
+  for (const model of candidates) {
+    if (await probeModel(apiKey, model)) {
+      await selectModel(model);
+      return model;
+    }
+  }
+  return null;
 }
 
 /**
- * Teste une nouvelle clé puis l'enregistre seulement si elle fonctionne.
+ * Teste une nouvelle clé puis l'enregistre seulement si elle est reconnue par Google.
  * @param rawKey clé collée par l'utilisateur
  * @returns modèles disponibles et modèle retenu
  */
@@ -66,18 +88,22 @@ export async function verifyAndSaveKey(rawKey: string): Promise<KeyCheckResult> 
   const models = await listModels(key);
   if (models.length === 0) throw new GeminiError('model', 'Aucun modèle Gemini disponible pour cette clé.');
   await saveApiKey(key);
-  return { models, selectedModel: await ensureModel(models) };
+  return { models, selectedModel: await findWorkingModel(key, models) };
 }
 
 /**
- * Teste la clé enregistrée.
+ * Teste la clé enregistrée et sélectionne un modèle qui répond.
  * @returns modèles disponibles et modèle retenu
  */
 export async function testStoredKey(): Promise<KeyCheckResult> {
   const key = await getApiKey();
   if (!key) throw new GeminiError('no_key', 'Aucune clé enregistrée.');
   const models = await listModels(key);
-  return { models, selectedModel: await ensureModel(models) };
+  const selectedModel = await findWorkingModel(key, models);
+  if (!selectedModel) {
+    throw new GeminiError('server', 'Clé reconnue, mais aucun modèle ne répond pour le moment. Réessaie plus tard.');
+  }
+  return { models, selectedModel };
 }
 
 /**
@@ -87,9 +113,28 @@ export async function testStoredKey(): Promise<KeyCheckResult> {
 async function resolveConfig(): Promise<{ apiKey: string; model: string }> {
   const apiKey = await getApiKey();
   if (!apiKey) throw new GeminiError('no_key', 'Aucune clé API : ajoute ta clé Gemini dans les Réglages.');
-  const model = (await getSelectedModel()) ?? (await ensureModel(await listModels(apiKey)));
-  if (!model) throw new GeminiError('model', 'Aucun modèle Gemini disponible pour cette clé.');
+  const model = (await getSelectedModel()) ?? (await findWorkingModel(apiKey, await listModels(apiKey)));
+  if (!model) throw new GeminiError('server', 'Aucun modèle Gemini ne répond pour le moment. Réessaie plus tard.');
   return { apiKey, model };
+}
+
+/**
+ * Exécute un appel IA ; si le modèle est en panne, surchargé ou hors quota,
+ * bascule automatiquement sur un autre modèle qui répond et réessaie une fois.
+ * @param task appel à exécuter avec une clé et un modèle
+ * @returns résultat de l'appel
+ */
+async function callWithFallback<T>(task: (apiKey: string, model: string) => Promise<T>): Promise<T> {
+  const { apiKey, model } = await resolveConfig();
+  try {
+    return await task(apiKey, model);
+  } catch (error) {
+    const kind = (error as Partial<GeminiError>).kind;
+    if (!kind || !FALLBACK_KINDS.has(kind)) throw error;
+    const replacement = await findWorkingModel(apiKey, await listModels(apiKey), model);
+    if (!replacement) throw error;
+    return task(apiKey, replacement);
+  }
 }
 
 /**
@@ -101,18 +146,19 @@ export async function analyzePhoto(base64Jpeg: string): Promise<DetectedItem[]> 
   if (base64Jpeg.length === 0 || base64Jpeg.length > LIMITS.imageMaxBase64Length) {
     throw new GeminiError('bad_request', 'Photo trop lourde ou vide. Réessaie.');
   }
-  const { apiKey, model } = await resolveConfig();
-  const raw = await generateJson({
-    apiKey,
-    model,
-    systemInstruction: VISION_SYSTEM_PROMPT,
-    parts: [
-      { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } },
-      { text: 'Liste les produits alimentaires visibles sur cette photo.' },
-    ],
-    responseSchema: VISION_RESPONSE_SCHEMA,
-    temperature: 0.2,
-  });
+  const raw = await callWithFallback((apiKey, model) =>
+    generateJson({
+      apiKey,
+      model,
+      systemInstruction: VISION_SYSTEM_PROMPT,
+      parts: [
+        { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } },
+        { text: 'Liste les produits alimentaires visibles sur cette photo.' },
+      ],
+      responseSchema: VISION_RESPONSE_SCHEMA,
+      temperature: 0.2,
+    }),
+  );
   return toDetectedItems(raw);
 }
 
@@ -123,15 +169,16 @@ export async function analyzePhoto(base64Jpeg: string): Promise<DetectedItem[]> 
  * @returns recettes validées
  */
 export async function generateRecipes(items: PantryItem[], request: RecipeRequest): Promise<GeneratedRecipe[]> {
-  const { apiKey, model } = await resolveConfig();
-  const raw = await generateJson({
-    apiKey,
-    model,
-    systemInstruction: RECIPES_SYSTEM_PROMPT,
-    parts: [{ text: buildRecipesPrompt(items, request) }],
-    responseSchema: RECIPES_RESPONSE_SCHEMA,
-    temperature: 0.7,
-  });
+  const raw = await callWithFallback((apiKey, model) =>
+    generateJson({
+      apiKey,
+      model,
+      systemInstruction: RECIPES_SYSTEM_PROMPT,
+      parts: [{ text: buildRecipesPrompt(items, request) }],
+      responseSchema: RECIPES_RESPONSE_SCHEMA,
+      temperature: 0.7,
+    }),
+  );
   const recipes = toGeneratedRecipes(raw, new Set(items.map((item) => item.id)));
   if (recipes.length === 0) {
     throw new GeminiError('bad_response', "L'IA a proposé des ingrédients absents de ton stock. Relance la génération.");

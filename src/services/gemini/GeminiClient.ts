@@ -55,6 +55,36 @@ interface ModelsBody {
 // Modèles non textuels exclus de la liste proposée
 const NON_TEXT_MODELS = /(image|tts|audio|live|embedding|robotics|computer|veo|imagen|aqa)/;
 
+// Codes HTTP indiquant une indisponibilité passagère de Google (surcharge, maintenance)
+const RETRYABLE_STATUS = new Set([500, 502, 503, 504]);
+// Délais d'attente entre les tentatives (2 nouvelles tentatives au maximum)
+const RETRY_DELAYS_MS = [1500, 4000];
+
+/**
+ * Attend un délai.
+ * @param ms durée en millisecondes
+ */
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Appelle Gemini en réessayant automatiquement si le service est momentanément surchargé.
+ * @param url adresse appelée
+ * @param init options fetch
+ * @param timeoutMs délai maximum par tentative
+ * @returns dernière réponse obtenue
+ */
+async function fetchGemini(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  let response = await fetchWithTimeout(url, init, timeoutMs);
+  for (const delay of RETRY_DELAYS_MS) {
+    if (!RETRYABLE_STATUS.has(response.status)) break;
+    await wait(delay);
+    response = await fetchWithTimeout(url, init, timeoutMs);
+  }
+  return response;
+}
+
 /**
  * Traduit une réponse HTTP en erreur claire, sans exposer la clé ni le détail technique.
  * @param response réponse en échec
@@ -79,8 +109,11 @@ async function toGeminiError(response: Response): Promise<GeminiError> {
   if (response.status === 429) {
     return new GeminiError('quota', 'Quota gratuit atteint. Réessaie plus tard ou change de modèle dans les Réglages.');
   }
+  if (response.status === 503) {
+    return new GeminiError('server', 'Le modèle IA est surchargé en ce moment. Réessaie, ou choisis un autre modèle dans les Réglages.');
+  }
   if (response.status >= 500) {
-    return new GeminiError('server', 'Service IA indisponible. Réessaie dans quelques minutes.');
+    return new GeminiError('server', 'Service IA indisponible. Réessaie dans quelques minutes ou change de modèle dans les Réglages.');
   }
   return new GeminiError('bad_request', `Requête refusée par l'IA (code ${response.status}).`);
 }
@@ -91,7 +124,7 @@ async function toGeminiError(response: Response): Promise<GeminiError> {
  * @returns noms de modèles (ex : "gemini-2.5-flash")
  */
 export async function listModels(apiKey: string): Promise<string[]> {
-  const response = await fetchWithTimeout(
+  const response = await fetchGemini(
     `${GEMINI_BASE_URL}/models?pageSize=200`,
     { method: 'GET', headers: { 'x-goog-api-key': apiKey } },
     TIMEOUTS.short,
@@ -105,17 +138,48 @@ export async function listModels(apiKey: string): Promise<string[]> {
 }
 
 /**
- * Choisit le meilleur modèle "Flash" (rapide, inclus dans l'offre gratuite) parmi la liste.
+ * Classe les modèles du plus fiable au moins fiable pour l'offre gratuite :
+ * d'abord les "flash-lite" (quotas gratuits les plus larges, moins surchargés),
+ * puis les "flash", puis les autres ; à groupe égal, la version la plus récente d'abord.
  * @param models modèles disponibles
- * @returns nom du modèle, ou null si aucun
+ * @returns modèles triés
  */
-export function pickDefaultModel(models: string[]): string | null {
+export function rankModels(models: string[]): string[] {
   const version = (name: string): number => Number(/^gemini-(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? 0);
-  const newestFirst = (a: string, b: string): number => version(b) - version(a);
-  const stableFlash = models.filter((m) => /^gemini-\d+(\.\d+)?-flash$/.test(m)).sort(newestFirst);
-  if (stableFlash[0]) return stableFlash[0];
-  const anyFlash = models.filter((m) => m.includes('flash')).sort(newestFirst);
-  return anyFlash[0] ?? models[0] ?? null;
+  const group = (name: string): number => {
+    if (/-flash-lite$/.test(name)) return 0;
+    if (/-flash$/.test(name)) return 1;
+    if (name.includes('flash')) return 2;
+    return 3;
+  };
+  return [...models].sort((a, b) => group(a) - group(b) || version(b) - version(a));
+}
+
+/**
+ * Vérifie qu'un modèle répond réellement avec cette clé (requête minuscule, quota minimal).
+ * @param apiKey clé de l'utilisateur
+ * @param model nom du modèle
+ * @returns vrai si le modèle a répondu sans erreur
+ */
+export async function probeModel(apiKey: string, model: string): Promise<boolean> {
+  if (!isValidModelName(model)) return false;
+  try {
+    const response = await fetchWithTimeout(
+      `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'Réponds simplement : OK' }] }],
+          generationConfig: { maxOutputTokens: 32 },
+        }),
+      },
+      TIMEOUTS.short,
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -125,7 +189,7 @@ export function pickDefaultModel(models: string[]): string | null {
  */
 export async function generateJson(params: GenerateParams): Promise<unknown> {
   if (!isValidModelName(params.model)) throw new GeminiError('model', 'Nom de modèle IA invalide.');
-  const response = await fetchWithTimeout(
+  const response = await fetchGemini(
     `${GEMINI_BASE_URL}/models/${encodeURIComponent(params.model)}:generateContent`,
     {
       method: 'POST',
