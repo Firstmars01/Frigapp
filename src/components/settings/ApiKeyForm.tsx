@@ -55,7 +55,7 @@ export function ApiKeyForm({ submitLabel, onSaved }: ApiKeyFormProps) {
         autoCorrect={false}
         autoComplete="off"
         importantForAutofill="no"
-        maxLength={128}
+        maxLength={256}
       />
       <AppButton label={submitLabel} icon="key-outline" variant="primary" loading={busy} disabled={key.trim() === ''} onPress={() => void submit()} />
       <AppButton label="Obtenir une clé gratuite" icon="open-outline" variant="ghost" onPress={() => void Linking.openURL(AI_STUDIO_KEY_URL)} />

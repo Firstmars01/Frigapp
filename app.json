@@ -19,7 +19,12 @@
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#2E7D32"
+      }
     },
     "plugins": [
       "expo-router",
@@ -35,13 +40,15 @@
       [
         "expo-notifications",
         {
-          "color": "#2E7D32"
+          "color": "#2E7D32",
+          "icon": "./assets/notification-icon.png"
         }
       ],
       "expo-sharing",
       "expo-status-bar",
       "@react-native-community/datetimepicker",
       "expo-font"
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

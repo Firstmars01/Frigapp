@@ -70,6 +70,8 @@ Frigapp/
 │   ├── types/                        Pantry, Recipe, Shopping
 │   ├── utils/                        Dates, nettoyage, conversions, erreurs, HTTP...
 │   └── constants/                    Catégories, unités, couleurs, configuration
+├── assets/                           Icônes de l'app (principale, adaptative, monochrome, notification)
+├── scripts/GenerateIcons.py          Régénère les icônes aux couleurs du thème
 ├── .github/workflows/android-apk.yml Compilation de l'APK sur GitHub (livré à la racine, à déplacer)
 ├── app.json  ·  package.json  ·  tsconfig.json  ·  .gitignore
 └── README.md
@@ -106,6 +108,22 @@ npx expo run:android        # compile et lance sur un téléphone branché en US
 
 Expo Go n'est pas recommandé : certaines fonctions (notifications) y sont limitées.
 
+## Obtenir la clé API Gemini (gratuite)
+
+1. Va sur **https://aistudio.google.com/apikey**. Le bouton « Obtenir une clé gratuite » de l'app ouvre aussi cette page.
+2. Connecte-toi avec ton compte Google, puis accepte les conditions d'utilisation la première fois.
+3. Clique sur **« Create API key »**. Si Google te demande un projet, laisse-le en créer un par défaut.
+4. **Copie la clé** : elle commence par `AQ.` (nouveau format Google) ou `AIza` (ancien format). Les deux sont acceptés.
+5. Dans Frigapp, colle-la sur l'écran d'accueil ou dans **Réglages > Clé API**, puis appuie sur **« Tester et enregistrer »**.
+
+Aucune carte bancaire n'est demandée. Tant que la facturation n'est pas activée sur le projet Google, tu restes sur l'offre gratuite, avec des quotas journaliers.
+
+**Bonnes pratiques :**
+- Ne partage jamais la clé et ne la mets dans aucun fichier du projet (ni code, ni `.env`, ni Git). L'app la stocke chiffrée sur le téléphone.
+- Si tu penses qu'elle a fuité, supprime-la sur la même page et crée-en une nouvelle.
+
+**En cas de message « offre gratuite non disponible dans ta région » ou « quota atteint »** : va dans **Réglages > Tester la clé API** et choisis un autre modèle dans la liste.
+
 ## Générer l'APK avec GitHub
 
 0. Une seule fois : déplace `android-apk.yml` (à la racine) vers `.github/workflows/android-apk.yml`. Sous Windows (PowerShell, dans le dossier du projet) :
@@ -128,6 +146,35 @@ Expo Go n'est pas recommandé : certaines fonctions (notifications) y sont limit
 5. Sur le téléphone : ouvre l'APK et autorise l'installation depuis cette source.
 
 L'APK est compilé pour les téléphones récents (arm64). Pour un très vieux téléphone 32 bits, retire `-PreactNativeArchitectures=arm64-v8a` du workflow.
+
+## Compiler l'APK sur ton PC (Windows)
+
+Plus rapide que GitHub à partir du deuxième build : le premier prend 10 à 20 minutes, les suivants 1 à 3 minutes, car Gradle garde un cache.
+
+**Prérequis (une seule fois) :**
+1. **Android Studio** : installe-le, puis va dans *SDK Manager* et coche *Android SDK Platform* et *Android SDK Build-Tools*. Le JDK 17 est fourni avec.
+2. **Variables d'environnement Windows** :
+   - `ANDROID_HOME` = `C:\Users\<toi>\AppData\Local\Android\Sdk`
+   - `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`
+   - ajoute `%ANDROID_HOME%\platform-tools` au `Path`.
+3. Rouvre l'invite de commandes pour que ces variables soient prises en compte.
+
+**Compiler l'APK :**
+```bash
+npx expo prebuild --platform android --clean
+cd android
+gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
+```
+L'APK est créé dans `android\app\build\outputs\apk\release\app-release.apk`.
+
+**Plus simple pour tester :** avec le téléphone branché en USB et le débogage USB activé, une seule commande compile et installe directement :
+```bash
+npx expo run:android --variant release
+```
+
+**Piège fréquent sous Windows :** si le build échoue avec une erreur CMake ou « path too long », c'est la longueur du chemin du projet. Copie alors le projet dans un dossier court, par exemple `C:\dev\frigapp`.
+
+Le dossier `android\` généré est exclu de Git (`.gitignore`) : il est recréé à chaque `prebuild`.
 
 ## Exemples d'utilisation
 

@@ -7,8 +7,9 @@ import * as SecureStore from 'expo-secure-store';
 import { ValidationError } from '@/utils/Errors';
 
 const STORAGE_KEY = 'gemini_api_key';
-// Format permissif des clés Google AI Studio : lettres, chiffres, tirets et underscores
-const API_KEY_FORMAT = /^[A-Za-z0-9_\-]{20,128}$/;
+// Formats acceptés : ancienne clé "AIza..." et nouvelle clé d'authentification "AQ...."
+// (lettres, chiffres, point, tiret, underscore ; aucun espace ni caractère spécial)
+const API_KEY_FORMAT = /^[A-Za-z0-9._\-]{20,256}$/;
 
 /**
  * Nettoie et vérifie le format d'une clé saisie.
