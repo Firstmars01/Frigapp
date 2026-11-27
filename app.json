@@ -6,7 +6,9 @@
     "orientation": "portrait",
     "scheme": "frigapp",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "com.frigapp.app",
       "versionCode": 1,
@@ -15,7 +17,9 @@
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -33,7 +37,11 @@
         {
           "color": "#2E7D32"
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-status-bar",
+      "@react-native-community/datetimepicker",
+      "expo-font"
     ]
   }
 }

@@ -47,7 +47,10 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
-            tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} color={color} size={size} />,
+            // La couleur fournie peut être null dans les types récents : on garantit une chaîne
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name={tab.icon} color={typeof color === 'string' ? color : palette.textMuted} size={size} />
+            ),
           }}
         />
       ))}
