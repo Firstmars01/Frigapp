@@ -1,11 +1,12 @@
 /**
  * Fichier : useCooking.ts
  * Rôle : enchaînement "J'ai cuisiné" partagé par les recettes générées et enregistrées :
- * confirmation du mode rapide, ouverture de la fenêtre d'ajustement, bilan final.
+ * confirmation du mode rapide, ouverture de la fenêtre d'ajustement, jingle et bilan final.
  */
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as CookingService from '@/services/CookingService';
+import { playSound } from '@/services/SoundService';
 import type { RecipeIngredient } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { showCookSummary } from '@/components/recipes/CookSummary';
@@ -48,6 +49,7 @@ export function useCooking() {
           CookingService.cookIngredients(ingredients)
             .then((result) => {
               onDone?.();
+              playSound('recipeCooked');
               showCookSummary(result);
             })
             .catch((error: unknown) => Alert.alert('Erreur', toUserMessage(error, 'Mise à jour du stock impossible.')))
@@ -73,6 +75,7 @@ export function useCooking() {
     onCooked: (result) => {
       adjust?.onDone?.();
       setAdjust(null);
+      playSound('recipeCooked');
       showCookSummary(result);
     },
   };

@@ -7,6 +7,7 @@ import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import * as ShoppingRepository from '@/database/ShoppingRepository';
 import { useFocusData } from '@/hooks/useFocusData';
 import * as ShoppingService from '@/services/ShoppingService';
+import { playSound } from '@/services/SoundService';
 import type { ShoppingDraft, ShoppingItem } from '@/types/Shopping';
 import { toUserMessage } from '@/utils/Errors';
 import { AppButton } from '@/components/common/AppButton';
@@ -55,6 +56,7 @@ export default function ShoppingScreen() {
     setStoring(true);
     try {
       const count = await ShoppingService.storeCheckedItems();
+      if (count > 0) playSound('productAdded');
       await reload();
       Alert.alert('Rangé', `${count} produit(s) ajouté(s) à l'inventaire. Pense à renseigner les dates de péremption.`);
     } catch (caught) {

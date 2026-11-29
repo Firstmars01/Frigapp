@@ -9,9 +9,10 @@ android/
 ios/
 expo-env.d.ts
 
-# Binaires générés
+# Binaires générés (sauf l'APK publié dans release/, qui déclenche la Release GitHub)
 *.apk
 *.aab
+!release/*.apk
 
 # Secrets : ne jamais versionner
 .env
@@ -21,9 +22,13 @@ expo-env.d.ts
 *.p8
 *.p12
 *.key
+signing.properties
 *.pem
 
 # Divers
 npm-debug.*
 yarn-error.*
 .DS_Store
+
+# Fichiers envoyés par Claude (hors projet)
+Claude outputs/

@@ -10,6 +10,7 @@ import { useApiKey } from '@/hooks/useApiKey';
 import { useCooking } from '@/hooks/useCooking';
 import { useSessionState } from '@/hooks/useSessionState';
 import * as RecipeService from '@/services/RecipeService';
+import { playSound } from '@/services/SoundService';
 import type { GeneratedRecipe, RecipeRequest } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { AppButton } from '@/components/common/AppButton';
@@ -35,6 +36,7 @@ export function RecipeGenerator() {
 
   /** Lance la génération. */
   const generate = async () => {
+    playSound('recipeStart');
     setLoading(true);
     try {
       setRecipes(await RecipeService.generateFromStock(request));
@@ -65,6 +67,7 @@ export function RecipeGenerator() {
       const outcome = await RecipeService.saveRecipe(recipe);
       setSaved((previous) => new Set(previous).add(index));
       if (outcome === 'duplicate') Alert.alert('Déjà en favori', 'Une recette du même nom existe déjà.');
+      else playSound('recipeStart');
     } catch (error) {
       Alert.alert('Erreur', toUserMessage(error, 'Sauvegarde impossible.'));
     }

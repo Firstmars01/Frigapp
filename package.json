@@ -10,12 +10,15 @@
     "typecheck": "tsc --noEmit",
     "android:prebuild": "expo prebuild --platform android --clean",
     "doctor": "npx expo-doctor@latest",
-    "test": "node --experimental-strip-types --no-warnings --import ./tests/support/RegisterAliases.mjs --test \"tests/**/*.test.ts\""
+    "test": "node --experimental-strip-types --no-warnings --import ./tests/support/RegisterAliases.mjs --test \"tests/**/*.test.ts\"",
+    "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/BuildApk.ps1",
+    "signing:create": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/CreateSigningKey.ps1"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.1.0",
+    "expo-audio": "~58.0.12",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",

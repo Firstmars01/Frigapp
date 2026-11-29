@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { ApiKeySection } from '@/components/settings/ApiKeySection';
 import { BackupSection } from '@/components/settings/BackupSection';
 import { NotificationSection } from '@/components/settings/NotificationSection';
+import { SoundSection } from '@/components/settings/SoundSection';
 
 /**
  * Écran Réglages.
@@ -16,6 +17,7 @@ export default function SettingsScreen() {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <ApiKeySection />
       <NotificationSection />
+      <SoundSection />
       <BackupSection />
     </ScrollView>
   );

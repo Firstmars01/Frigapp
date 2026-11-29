@@ -12,6 +12,7 @@ import { useCooking } from '@/hooks/useCooking';
 import { useFocusData } from '@/hooks/useFocusData';
 import { usePalette, useThemedStyles } from '@/hooks/useTheme';
 import * as RecipeService from '@/services/RecipeService';
+import { playSound } from '@/services/SoundService';
 import type { RecipeDraft, SavedRecipe } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { draftFromRecipe, emptyRecipeDraft } from '@/utils/RecipeDraft';
@@ -54,8 +55,12 @@ export function MyRecipesList() {
    * @param draft valeurs saisies
    */
   const submitForm = async (draft: RecipeDraft) => {
-    if (editing) await RecipeService.updateRecipe(editing.id, draft);
-    else await RecipeService.createRecipe(draft);
+    if (editing) {
+      await RecipeService.updateRecipe(editing.id, draft);
+    } else {
+      await RecipeService.createRecipe(draft);
+      playSound('recipeStart');
+    }
     setFormVisible(false);
     await reload();
   };

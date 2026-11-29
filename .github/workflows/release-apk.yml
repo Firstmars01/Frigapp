@@ -1,0 +1,65 @@
+# Fichier : release-apk.yml
+# Rôle : publie une Release GitHub dès qu'un APK compilé sur le PC est pushé dans release/
+# (aucune compilation ici : quelques secondes au lieu de 20 minutes).
+# L'APK est produit par "npm run apk" (scripts/BuildApk.ps1) sous le nom release/Frigapp-X.Y.Z.apk.
+
+name: Publier l'APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['release/*.apk']
+
+# Droits minimum par défaut
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # nécessaire pour créer la Release et son tag
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Trouver l'APK et vérifier son nom
+        id: apk
+        run: |
+          shopt -s nullglob
+          files=(release/Frigapp-*.apk)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "::error::Il faut exactement un fichier release/Frigapp-X.Y.Z.apk (trouvés : ${#files[@]})."
+            exit 1
+          fi
+          version="$(basename "${files[0]}" .apk)"
+          version="${version#Frigapp-}"
+          # Nom strictement contrôlé : il sert ensuite de nom de tag
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Nom de fichier invalide : ${files[0]} (attendu : Frigapp-X.Y.Z.apk)."
+            exit 1
+          fi
+          echo "file=release/Frigapp-$version.apk" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "release/Frigapp-$version.apk" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier que cette version n'est pas déjà publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.apk.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::La version $VERSION est déjà publiée. Relance npm run apk pour obtenir une nouvelle version."
+            exit 1
+          fi
+
+      - name: Créer la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.apk.outputs.version }}
+          name: Frigapp ${{ steps.apk.outputs.version }}
+          files: ${{ steps.apk.outputs.file }}
+          body: |
+            APK Android compilé et signé sur le PC (clé personnelle).
+            Empreinte SHA-256 : `${{ steps.apk.outputs.sha256 }}`

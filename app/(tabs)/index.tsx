@@ -9,6 +9,7 @@ import * as PantryRepository from '@/database/PantryRepository';
 import { useFocusData } from '@/hooks/useFocusData';
 import * as InventoryService from '@/services/InventoryService';
 import * as ShoppingService from '@/services/ShoppingService';
+import { playSound } from '@/services/SoundService';
 import type { PantryItem, PantryItemDraft } from '@/types/Pantry';
 import { toUserMessage } from '@/utils/Errors';
 import { filterItems, type InventoryFilter } from '@/utils/InventoryFilters';
@@ -63,8 +64,12 @@ export default function InventoryScreen() {
    * @param draft valeurs saisies
    */
   const submitForm = async (draft: PantryItemDraft) => {
-    if (editing) await InventoryService.updateItem(editing.id, draft);
-    else await InventoryService.addItem(draft);
+    if (editing) {
+      await InventoryService.updateItem(editing.id, draft);
+    } else {
+      await InventoryService.addItem(draft);
+      playSound('productAdded');
+    }
     setFormVisible(false);
     await reload();
   };

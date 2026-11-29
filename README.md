@@ -14,7 +14,7 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 | **Scanner** | Mode code-barres (Open Food Facts, sans IA) avec formulaire de confirmation. Mode photo ticket ou frigo (Gemini Vision) avec liste de validation à cocher avant un ajout groupé. Les dates de péremption sont toujours saisies à la main. |
 | **Recettes** | Sous-onglet **Générer** : 3 recettes IA à partir du stock (Anti-Gaspi, temps maximum, envie libre), bouton « Sauvegarder ». Les recettes générées restent affichées tant que l'app est ouverte, même en changeant d'onglet : seule une nouvelle génération les remplace. Sous-onglet **Mes recettes** : recettes sauvegardées et recettes créées à la main (création, modification, suppression). Sur chaque recette : « Cuisiné (rapide) » déduit les doses de la recette, « Cuisiné (ajuster) » permet de corriger les doses, retirer ou ajouter un ingrédient et changer le produit relié, sans modifier la recette. |
 | **Courses** | Ajout manuel ou depuis un article épuisé, cases à cocher, et « Ranger » : les produits cochés passent dans l'inventaire. |
-| **Réglages** | Clé API (saisie masquée, test, suppression, choix du modèle), rappels à 9h00 deux jours avant la date, export et import JSON avec fusion sans doublon. |
+| **Réglages** | Clé API (saisie masquée, test, suppression, choix du modèle), rappels à 9h00 deux jours avant la date, sons personnels choisis sur le téléphone pour 3 moments (recette lancée, recette cuisinée, produit ajouté ; silence par défaut), export et import JSON avec fusion sans doublon. |
 
 ## Technologies
 
@@ -23,9 +23,10 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 - `expo-camera` (codes-barres et photos), `expo-notifications` (rappels locaux)
 - `expo-file-system`, `expo-sharing`, `expo-document-picker` (sauvegarde)
 - `@react-native-community/datetimepicker` (calendrier natif Android)
+- `expo-audio` (lecture des sons personnels)
 - `zod` (validation des réponses IA et des fichiers importés)
 - API publique Open Food Facts, API Google Gemini (appels `fetch` directs)
-- GitHub Actions pour compiler l'APK
+- Compilation de l'APK sur le PC (script PowerShell + caches Gradle), publication automatique en Release GitHub
 
 ## Arborescence
 
@@ -75,8 +76,15 @@ Frigapp/
 ├── assets/                           Icônes de l'app (principale, adaptative, monochrome, notification)
 ├── tests/                            Tests automatiques (node --test) de la logique pure
 ├── docs/superpowers/                 Conception et plan des évolutions
-├── scripts/GenerateIcons.py          Régénère les icônes aux couleurs du thème
-├── .github/workflows/android-apk.yml Compilation de l'APK sur GitHub (livré à la racine, à déplacer)
+├── scripts/
+│   ├── BuildApk.ps1                  Compile l'APK (npm run apk)
+│   ├── CreateSigningKey.ps1          Crée la clé de signature, une seule fois (npm run signing:create)
+│   ├── AndroidTools.ps1              Fonctions partagées (Java, SDK Android)
+│   ├── VersionBump.mjs               Augmente la version dans app.json
+│   └── GenerateIcons.py              Régénère les icônes aux couleurs du thème
+├── .github/workflows/release-apk.yml Publie la Release GitHub quand un APK est pushé dans release/
+├── plugins/                          Plugin Expo : signature avec ta clé personnelle
+├── release/                          Dernier APK compilé (Frigapp-X.Y.Z.apk), versionné
 ├── app.json  ·  package.json  ·  tsconfig.json  ·  .gitignore
 └── README.md
 ```
@@ -92,7 +100,7 @@ Frigapp/
 
 ## Installation (sur ton PC)
 
-Prérequis : Node.js 22 LTS et Git. Pour tester directement sur ton téléphone, installe aussi Android Studio ou utilise l'APK généré par GitHub.
+Prérequis : Node.js 22 LTS et Git. Pour compiler l'APK, installe aussi Android Studio (voir plus bas).
 
 ```bash
 cd Frigapp
@@ -103,6 +111,24 @@ npm run doctor              # vérifie la cohérence du projet Expo
 ```
 
 `npm run setup:deps` utilise `expo install`, qui choisit automatiquement les versions compatibles et les enregistre dans `package.json`. Ces deux fichiers doivent ensuite être versionnés : `package.json` **et** `package-lock.json`.
+
+## Sons personnels
+
+**Installation (une fois)** : les sons utilisent `expo-audio`, une librairie native.
+```powershell
+npx expo install expo-audio
+npm run apk -- -Clean
+```
+
+**Utilisation** : dans l'app, Réglages > Sons. Pour chaque moment, choisis un fichier sur ton téléphone, puis Écouter ou Retirer :
+
+| Moment | Quand le son se joue |
+|---|---|
+| Recette lancée | Appui sur « Générer », création d'une recette, sauvegarde d'une recette IA |
+| Recette cuisinée | Après « Cuisiné (rapide) » ou « Cuisiné (ajuster) » |
+| Produit ajouté | Ajout manuel, scan de code-barres, ajout groupé après photo (un seul son), « Ranger » des courses |
+
+Formats : mp3, wav, ogg ou m4a, 2 Mo maximum, coupé après 5 secondes. Sans son choisi, le moment est silencieux. Les sons restent sur le téléphone : ils ne sont ni dans le dépôt ni dans la sauvegarde JSON.
 
 ## Tests automatiques
 
@@ -136,57 +162,40 @@ Aucune carte bancaire n'est demandée. Tant que la facturation n'est pas activé
 
 **En cas de message « offre gratuite non disponible dans ta région » ou « quota atteint »** : va dans **Réglages > Tester la clé API** et choisis un autre modèle dans la liste.
 
-## Générer l'APK avec GitHub
+## Compiler et publier l'APK (sur ton PC Windows)
 
-0. Une seule fois : déplace `android-apk.yml` (à la racine) vers `.github/workflows/android-apk.yml`. Sous Windows (PowerShell, dans le dossier du projet) :
-   ```powershell
-   New-Item -ItemType Directory -Force .github\workflows | Out-Null
-   Move-Item android-apk.yml .github\workflows\android-apk.yml
-   ```
-1. Crée un dépôt **privé** sur GitHub, puis pousse le projet :
-   ```bash
-   git init
-   git add .
-   git commit -m "Frigapp : version initiale"
-   git branch -M main
-   git remote add origin https://github.com/<ton-compte>/frigapp.git
-   git push -u origin main
-   ```
-2. Sur GitHub : onglet **Actions**, puis **Build APK Android**, puis **Run workflow**.
-3. Après environ 15 à 25 minutes, télécharge l'artefact **frigapp-apk** (un zip qui contient l'APK).
-4. Pour une version publiée : `git tag v1.0.0 && git push origin v1.0.0`. L'APK est alors joint à une Release.
-5. Sur le téléphone : ouvre l'APK et autorise l'installation depuis cette source.
-
-L'APK est compilé pour les téléphones récents (arm64). Pour un très vieux téléphone 32 bits, retire `-PreactNativeArchitectures=arm64-v8a` du workflow.
-
-## Compiler l'APK sur ton PC (Windows)
-
-Plus rapide que GitHub à partir du deuxième build : le premier prend 10 à 20 minutes, les suivants 1 à 3 minutes, car Gradle garde un cache.
+Tout se fait sur le PC : le premier build prend 10 à 20 minutes, les suivants **1 à 3 minutes** grâce aux caches. GitHub ne compile plus rien : il publie seulement la Release en quelques secondes.
 
 **Prérequis (une seule fois) :**
-1. **Android Studio** : installe-le, puis va dans *SDK Manager* et coche *Android SDK Platform* et *Android SDK Build-Tools*. Le JDK 17 est fourni avec.
-2. **Variables d'environnement Windows** :
-   - `ANDROID_HOME` = `C:\Users\<toi>\AppData\Local\Android\Sdk`
-   - `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr`
-   - ajoute `%ANDROID_HOME%\platform-tools` au `Path`.
-3. Rouvre l'invite de commandes pour que ces variables soient prises en compte.
+1. **Android Studio** installé, avec dans *SDK Manager* un *Android SDK Platform* et les *Build-Tools*. Le script trouve tout seul Java et le SDK : aucune variable d'environnement à régler.
+2. **Chemins longs** : la compilation C++ de React Native crée des chemins de plus de 260 caractères.
+   - Dans PowerShell **en administrateur**, puis redémarre le PC :
+     ```powershell
+     New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force
+     ```
+   - Dans Android Studio > Settings > Android SDK > onglet *SDK Tools*, coche *Show Package Details* et installe une version récente de **CMake (3.31 ou plus)**. Son outil `ninja` (1.12 ou plus) gère les chemins longs, et le script la choisit tout seul.
+3. **Créer ta clé de signature** :
+   ```powershell
+   npm run signing:create
+   ```
+   La clé et son mot de passe sont rangés dans `%USERPROFILE%\.frigapp\`, hors du dépôt et réservés à ton compte Windows. **Sauvegarde ce dossier et le mot de passe** (clé USB, gestionnaire de mots de passe) : sans eux, l'app installée ne pourra plus être mise à jour.
+4. **Passage de l'ancien APK au nouveau (une seule fois)** : l'ancienne version était signée avec la clé de debug, Android refusera donc la mise à jour. Dans l'app : Réglages, **Exporter** la sauvegarde. Désinstalle l'app, installe le nouvel APK, puis Réglages, **Importer**.
 
-**Compiler l'APK :**
-```bash
-npx expo prebuild --platform android --clean
-cd android
-gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
+**À chaque nouvelle version :**
+```powershell
+npm run apk
+git add -A
+git commit -m "Version 1.0.x"
+git push
 ```
-L'APK est créé dans `android\app\build\outputs\apk\release\app-release.apk`.
+`npm run apk` augmente la version (`1.0.4` vers `1.0.5`, et le `versionCode` Android), compile, puis dépose `release\Frigapp-1.0.5.apk` à la place de l'ancien. Le push déclenche `.github/workflows/release-apk.yml`, qui crée la Release **v1.0.5** avec l'APK et son empreinte SHA-256. Sur le téléphone, ouvre la page *Releases* du dépôt, télécharge l'APK et installe-le par-dessus l'ancien.
 
-**Plus simple pour tester :** avec le téléphone branché en USB et le débogage USB activé, une seule commande compile et installe directement :
-```bash
-npx expo run:android --variant release
-```
-
-**Piège fréquent sous Windows :** si le build échoue avec une erreur CMake ou « path too long », c'est la longueur du chemin du projet. Copie alors le projet dans un dossier court, par exemple `C:\dev\frigapp`.
-
-Le dossier `android\` généré est exclu de Git (`.gitignore`) : il est recréé à chaque `prebuild`.
+- Si le build échoue, la version n'est pas augmentée.
+- Après l'ajout d'une librairie native ou d'un plugin dans `app.json` : `npm run apk -- -Clean` (régénère tout le dossier `android\`, donc build plus long).
+- Place le projet dans un dossier court hors de `Documents` et de OneDrive, par exemple `C:\dev\Frigapp`. Sinon, la protection anti-ransomware de Windows peut bloquer npm, et les chemins trop longs peuvent faire échouer la compilation C++. Le script prévient si l'emplacement est risqué.
+- Si une préparation du projet Android échoue, le build suivant le régénère entièrement, sans avoir besoin de `-Clean`.
+- L'APK cible les téléphones récents (arm64).
+- Chaque APK pushé (30 à 60 Mo) reste dans l'historique Git. Le dépôt grossit donc à chaque version.
 
 ## Exemples d'utilisation
 
@@ -209,15 +218,16 @@ Le dossier `android\` généré est exclu de Git (`.gitignore`) : il est recré�
 | Réponses de l'IA non fiables | Mode JSON imposé avec schéma, puis validation `zod`. Les catégories et unités sont normalisées. Les recettes qui utilisent un ingrédient absent du stock sont rejetées, et un `item_id` inconnu n'est jamais déstocké. |
 | Injection de consignes (prompt injection) | Les consignes demandent d'ignorer toute instruction écrite sur la photo ou dans le champ « envie ». Ce champ est limité à 200 caractères, et la réponse est validée quoi qu'il arrive. |
 | Fichier d'import piégé | Limite de 5 Mo et de 10 000 lignes, JSON vérifié, schéma strict, revalidation de chaque champ, import en transaction (tout ou rien). Les identifiants d'un autre téléphone ne sont pas réutilisés. |
+| Sons personnels | Format vérifié sur le contenu réel du fichier (un fichier renommé en .mp3 est refusé), taille limitée à 2 Mo avant toute lecture, nom de fichier fixé par l'app (le nom choisi n'est jamais réutilisé), copie dans le stockage privé de l'app, lecture coupée après 5 secondes. |
 | Images distantes | Seules les URL HTTPS d'Open Food Facts sont acceptées. |
 | Messages d'erreur | Seuls des messages rédigés pour l'utilisateur sont affichés. Les détails techniques ne sont journalisés qu'en mode développement. |
 | Requêtes bloquées | Délai maximum sur chaque appel réseau (15 s, 90 s pour l'IA). |
 | Déduction du stock | Calcul en transaction (tout ou rien), stock relu au moment de valider, jamais sous zéro, articles permanents jamais déduits, unités incompatibles signalées au lieu d'être devinées. |
 | Sécurité alimentaire | Les produits déjà périmés ne sont jamais proposés à l'IA pour une recette. |
 | Sauvegarde Android | `allowBackup: false` : la base n'est pas copiée par la sauvegarde système. L'export JSON est volontaire. |
-| Permissions | Uniquement la caméra et les notifications. Le micro est explicitement bloqué. |
+| Permissions | Uniquement la caméra et les notifications. Le micro est explicitement bloqué. `expo-audio` est configuré sans micro (`recordAudioAndroid: false`) ni lecture en arrière-plan (pas de service ni de permission supplémentaire). |
 | Secrets dans Git | `.gitignore` exclut `.env`, keystores (`*.jks`, `*.keystore`), certificats et APK. |
-| Signature de l'APK | Le workflow signe l'APK avec la clé de debug standard d'Android. Cela suffit pour un usage personnel, mais **ne distribue pas cet APK publiquement** et garde le dépôt privé. Pour une diffusion, crée ta propre clé de signature et stocke-la dans les *Secrets* GitHub. |
-| CI/CD | Le workflow a des droits en lecture seule par défaut (écriture uniquement pour la Release), et `npm ci` installe exactement les versions figées. |
+| Signature de l'APK | Clé personnelle RSA 4096 créée sur le PC (`npm run signing:create`), stockée dans `%USERPROFILE%\.frigapp\` avec des droits réservés à ton compte, jamais dans le dépôt. Le mot de passe est saisi masqué et transmis à `keytool` par une variable d'environnement temporaire. Sans clé, le build release échoue au lieu de signer avec la clé de debug publique : personne ne peut publier une fausse mise à jour acceptée par ton téléphone. |
+| Publication | Le workflow ne se déclenche que sur un push dans `main` (jamais sur une pull request d'un inconnu). Droits en lecture seule par défaut, écriture uniquement pour la Release. Le nom de l'APK est vérifié (`Frigapp-X.Y.Z.apk`) avant de servir de tag, une version déjà publiée est refusée, et l'empreinte SHA-256 est affichée dans la Release pour contrôler le fichier téléchargé. |
 
 À savoir : l'offre gratuite de Gemini a des quotas, et selon Google, les données envoyées à l'offre gratuite peuvent servir à améliorer ses produits. N'envoie pas de photos contenant des informations personnelles (carte de fidélité nominative, adresse...).

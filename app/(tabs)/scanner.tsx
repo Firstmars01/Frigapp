@@ -13,6 +13,7 @@ import { usePalette } from '@/hooks/useTheme';
 import * as GeminiService from '@/services/gemini/GeminiService';
 import * as InventoryService from '@/services/InventoryService';
 import { lookupProduct } from '@/services/OpenFoodFactsService';
+import { playSound } from '@/services/SoundService';
 import type { PantryItemDraft } from '@/types/Pantry';
 import { toUserMessage } from '@/utils/Errors';
 import { emptyDraft } from '@/utils/PantryDraft';
@@ -95,6 +96,7 @@ export default function ScannerScreen() {
    */
   const submitForm = async (draft: PantryItemDraft) => {
     await InventoryService.addItem(draft);
+    playSound('productAdded');
     setFormVisible(false);
     Alert.alert('Ajouté', `${draft.name.trim()} a été ajouté à l'inventaire.`);
   };
@@ -137,6 +139,8 @@ export default function ScannerScreen() {
         .filter((row) => row.selected)
         .map((row) => emptyDraft({ name: row.name, category: row.category, quantityText: row.quantityText, unit: row.unit }));
       const count = await InventoryService.addItemsBatch(drafts);
+      // Un seul son pour tout le groupe
+      if (count > 0) playSound('productAdded');
       setRows(null);
       Alert.alert('Produits ajoutés', `${count} produit(s) ajouté(s). Pense à renseigner les dates de péremption dans l'inventaire.`);
     } catch (error) {

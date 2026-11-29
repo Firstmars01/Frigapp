@@ -46,5 +46,6 @@ export const NOTIFICATION_CONFIG = {
 /** Clés de la table app_settings. */
 export const SETTING_KEYS = {
   notificationsEnabled: 'notifications_enabled',
+  soundsEnabled: 'sounds_enabled',
   geminiModel: 'gemini_model',
 } as const;
