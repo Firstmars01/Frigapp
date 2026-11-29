@@ -21,11 +21,12 @@ function validateName(raw: string): string {
 }
 
 /**
- * Valide une quantité saisie.
+ * Valide une quantité saisie (un champ laissé vide vaut 1).
  * @param raw texte saisi
  * @returns quantité
  */
 function validateQuantity(raw: string): number {
+  if (raw.trim() === '') return 1;
   const quantity = parseQuantity(raw);
   if (quantity === null) throw new ValidationError(`Quantité invalide (nombre entre 0 et ${LIMITS.quantityMax}).`);
   return quantity;

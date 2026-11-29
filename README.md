@@ -10,9 +10,9 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 
 | Onglet | Contenu |
 |---|---|
-| **Inventaire** | Filtres (Tous, Urgents J-3, Frigo, Congélateur, Placard, Épices & Condiments), badges de péremption rouge/orange/vert, boutons + / -, édition, suppression, ajout manuel avec calendrier et option « article permanent ». Les articles épuisés restent grisés (« À racheter ») avec un bouton panier. |
+| **Inventaire** | Recherche par nom (toutes zones, sans tenir compte des accents ni des majuscules), filtres (Tous, Urgents J-3, Frigo, Congélateur, Placard, Épices & Condiments), badges de péremption rouge/orange/vert, boutons + / -, édition, suppression, ajout manuel avec calendrier et option « article permanent » (quantité vide = 1, la fenêtre remonte au-dessus du clavier). Les articles épuisés restent grisés (« À racheter ») avec un bouton panier. |
 | **Scanner** | Mode code-barres (Open Food Facts, sans IA) avec formulaire de confirmation. Mode photo ticket ou frigo (Gemini Vision) avec liste de validation à cocher avant un ajout groupé. Les dates de péremption sont toujours saisies à la main. |
-| **Recettes IA** | 3 recettes générées à partir du stock, avec mode Anti-Gaspi, temps maximum et envie libre. Bouton « J'ai cuisiné cette recette » (déstockage automatique) et bouton « Sauvegarder ». Sous-onglet **Favoris**. |
+| **Recettes** | Sous-onglet **Générer** : 3 recettes IA à partir du stock (Anti-Gaspi, temps maximum, envie libre), bouton « Sauvegarder ». Les recettes générées restent affichées tant que l'app est ouverte, même en changeant d'onglet : seule une nouvelle génération les remplace. Sous-onglet **Mes recettes** : recettes sauvegardées et recettes créées à la main (création, modification, suppression). Sur chaque recette : « Cuisiné (rapide) » déduit les doses de la recette, « Cuisiné (ajuster) » permet de corriger les doses, retirer ou ajouter un ingrédient et changer le produit relié, sans modifier la recette. |
 | **Courses** | Ajout manuel ou depuis un article épuisé, cases à cocher, et « Ranger » : les produits cochés passent dans l'inventaire. |
 | **Réglages** | Clé API (saisie masquée, test, suppression, choix du modèle), rappels à 9h00 deux jours avant la date, export et import JSON avec fusion sans doublon. |
 
@@ -38,7 +38,7 @@ Frigapp/
 │       ├── _layout.tsx               Barre d'onglets, redirection vers l'accueil
 │       ├── index.tsx                 Inventaire
 │       ├── scanner.tsx               Scanner (code-barres / photo IA)
-│       ├── recipes.tsx               Recettes IA (Générer / Favoris)
+│       ├── recipes.tsx               Recettes (Générer / Mes recettes)
 │       ├── shopping.tsx              Liste de courses
 │       └── settings.tsx              Réglages
 ├── src/
@@ -46,7 +46,7 @@ Frigapp/
 │   │   ├── common/                   Boutons, pastilles, champs, modale, sections...
 │   │   ├── inventory/                Ligne d'article, badge, +/-, formulaire, filtres
 │   │   ├── scanner/                  Caméra code-barres, capture photo, validation IA
-│   │   ├── recipes/                  Filtres, fiche recette, générateur, favoris
+│   │   ├── recipes/                  Générateur, fiche, Mes recettes, formulaire, fenêtre « ajuster »
 │   │   ├── shopping/                 Ligne de courses, formulaire
 │   │   └── settings/                 Clé API, notifications, sauvegarde
 │   ├── database/                     Accès aux données (requêtes préparées)
@@ -60,17 +60,21 @@ Frigapp/
 │   │   ├── backup/                   Format, fusion et export/import JSON
 │   │   ├── ApiKeyStore.ts            Clé API dans SecureStore
 │   │   ├── InventoryService.ts       Ajout, modification, quantité, suppression
-│   │   ├── RecipeService.ts          Génération, déstockage, favoris
+│   │   ├── RecipeService.ts          Génération, sauvegarde, création / modification
+│   │   ├── RecipeValidation.ts       Validation du formulaire de recette
+│   │   ├── CookingService.ts         Déduction du stock après cuisson (rapide / ajustée)
 │   │   ├── ShoppingService.ts        Liste de courses
 │   │   ├── NotificationService.ts    Rappels de péremption
 │   │   ├── OpenFoodFactsService.ts   Recherche par code-barres
 │   │   ├── PantryValidation.ts       Validation des formulaires
 │   │   └── OnboardingState.ts        Choix « Plus tard » (session)
-│   ├── hooks/                        useTheme, useFocusData, useApiKey, useScreenFocus
+│   ├── hooks/                        useTheme, useFocusData, useApiKey, useCooking, usePantryItems...
 │   ├── types/                        Pantry, Recipe, Shopping
-│   ├── utils/                        Dates, nettoyage, conversions, erreurs, HTTP...
+│   ├── utils/                        Dates, nettoyage, conversions, recherche, calcul de déduction...
 │   └── constants/                    Catégories, unités, couleurs, configuration
 ├── assets/                           Icônes de l'app (principale, adaptative, monochrome, notification)
+├── tests/                            Tests automatiques (node --test) de la logique pure
+├── docs/superpowers/                 Conception et plan des évolutions
 ├── scripts/GenerateIcons.py          Régénère les icônes aux couleurs du thème
 ├── .github/workflows/android-apk.yml Compilation de l'APK sur GitHub (livré à la racine, à déplacer)
 ├── app.json  ·  package.json  ·  tsconfig.json  ·  .gitignore
@@ -99,6 +103,14 @@ npm run doctor              # vérifie la cohérence du projet Expo
 ```
 
 `npm run setup:deps` utilise `expo install`, qui choisit automatiquement les versions compatibles et les enregistre dans `package.json`. Ces deux fichiers doivent ensuite être versionnés : `package.json` **et** `package-lock.json`.
+
+## Tests automatiques
+
+Les règles de calcul (recherche, rattachement des ingrédients, déduction du stock, validation) sont testées sans téléphone ni dépendance supplémentaire (Node 22.6 ou plus) :
+
+```bash
+npm test
+```
 
 ## Lancement (développement)
 
@@ -180,7 +192,9 @@ Le dossier `android\` généré est exclu de Git (`.gitignore`) : il est recré�
 
 - **Ajouter un yaourt** : Scanner, mode code-barres, puis vise le code. La fiche est pré-remplie : choisis la zone, la quantité et la date, puis Enregistrer.
 - **Après les courses** : Scanner, mode photo, puis photographie le ticket. Décoche les erreurs, corrige les noms et valide. Renseigne ensuite les dates dans l'inventaire.
-- **Ce soir, quoi cuisiner ?** : Recettes IA, Anti-Gaspi activé, 30 min, « Végétarien », puis Générer. Une fois le plat préparé, appuie sur « J'ai cuisiné cette recette » : le stock est mis à jour, et les produits épuisés peuvent être ajoutés aux courses.
+- **Ce soir, quoi cuisiner ?** : Recettes IA, Anti-Gaspi activé, 30 min, « Végétarien », puis Générer. Une fois le plat préparé, appuie sur « Cuisiné (rapide) » : le stock est mis à jour, et les produits épuisés peuvent être ajoutés aux courses.
+- **Ma recette perso** : Recettes, Mes recettes, Nouvelle recette. Ajoute les ingrédients « Depuis l'inventaire » (ils sont reliés à tes produits) ou en « Ingrédient libre ». Après l'avoir cuisinée avec 300 g de pâtes au lieu de 250 g : « Cuisiné (ajuster) », change la dose, puis « Déduire du stock ».
+- **Retrouver un produit** : Inventaire, tape « creme » dans la recherche : « Crème fraîche » apparaît, quelle que soit sa zone.
 - **Changer de téléphone** : Réglages, Exporter (envoie le fichier sur Drive par exemple). Sur le nouveau téléphone : Réglages, Importer.
 - **Quota IA atteint** : Réglages, Tester la clé API, puis choisis un autre modèle dans la liste.
 
@@ -191,13 +205,14 @@ Le dossier `android\` généré est exclu de Git (`.gitignore`) : il est recré�
 | Fuite de la clé API | Aucune clé dans le code ni dans un `.env`. La clé est saisie par l'utilisateur et stockée chiffrée avec `expo-secure-store` (Android Keystore). Elle est envoyée dans l'en-tête `x-goog-api-key`, jamais dans l'URL, ce qui évite les fuites dans les journaux. Elle n'est jamais affichée, journalisée ni exportée. |
 | Clé invalide enregistrée | La clé est testée (liste des modèles) **avant** d'être enregistrée. Son format est vérifié. |
 | Injection SQL | Toutes les requêtes sont préparées (paramètres `?`). Le seul SQL construit dynamiquement utilise des constantes du code. Des contraintes `CHECK` protègent zones, unités et quantités. |
-| Entrées utilisateur | Nettoyage (caractères de contrôle, espaces), longueurs maximales, quantités bornées, dates ISO vérifiées, codes-barres limités à 8-14 chiffres. |
+| Entrées utilisateur | Nettoyage (caractères de contrôle, espaces), longueurs maximales, quantités bornées, dates ISO vérifiées, codes-barres limités à 8-14 chiffres. Recettes manuelles : titre obligatoire et unique (sans tenir compte des accents ni des majuscules), 60 ingrédients et 40 étapes maximum, unités ramenées à la liste connue, numéro de produit relié vérifié. |
 | Réponses de l'IA non fiables | Mode JSON imposé avec schéma, puis validation `zod`. Les catégories et unités sont normalisées. Les recettes qui utilisent un ingrédient absent du stock sont rejetées, et un `item_id` inconnu n'est jamais déstocké. |
 | Injection de consignes (prompt injection) | Les consignes demandent d'ignorer toute instruction écrite sur la photo ou dans le champ « envie ». Ce champ est limité à 200 caractères, et la réponse est validée quoi qu'il arrive. |
 | Fichier d'import piégé | Limite de 5 Mo et de 10 000 lignes, JSON vérifié, schéma strict, revalidation de chaque champ, import en transaction (tout ou rien). Les identifiants d'un autre téléphone ne sont pas réutilisés. |
 | Images distantes | Seules les URL HTTPS d'Open Food Facts sont acceptées. |
 | Messages d'erreur | Seuls des messages rédigés pour l'utilisateur sont affichés. Les détails techniques ne sont journalisés qu'en mode développement. |
 | Requêtes bloquées | Délai maximum sur chaque appel réseau (15 s, 90 s pour l'IA). |
+| Déduction du stock | Calcul en transaction (tout ou rien), stock relu au moment de valider, jamais sous zéro, articles permanents jamais déduits, unités incompatibles signalées au lieu d'être devinées. |
 | Sécurité alimentaire | Les produits déjà périmés ne sont jamais proposés à l'IA pour une recette. |
 | Sauvegarde Android | `allowBackup: false` : la base n'est pas copiée par la sauvegarde système. L'export JSON est volontaire. |
 | Permissions | Uniquement la caméra et les notifications. Le micro est explicitement bloqué. |

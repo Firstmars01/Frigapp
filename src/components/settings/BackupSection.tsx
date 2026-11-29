@@ -52,7 +52,7 @@ export function BackupSection() {
   return (
     <Section icon="save-outline" title="Sauvegarde locale">
       <Text style={styles.text}>
-        L'export crée un fichier JSON (inventaire, favoris, courses). La clé API n'est jamais incluse. L'import fusionne sans créer de doublons.
+        L'export crée un fichier JSON (inventaire, recettes, courses). La clé API n'est jamais incluse. L'import fusionne sans créer de doublons.
       </Text>
       <AppButton label="Exporter" icon="share-outline" loading={busy === 'export'} disabled={busy !== null} onPress={() => void runExport()} />
       <AppButton label="Importer" icon="download-outline" loading={busy === 'import'} disabled={busy !== null} onPress={() => void runImport()} />

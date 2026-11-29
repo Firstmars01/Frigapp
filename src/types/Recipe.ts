@@ -1,6 +1,7 @@
 /**
  * Fichier : Recipe.ts
- * Rôle : types des recettes générées par l'IA et des recettes favorites.
+ * Rôle : types des recettes générées par l'IA, des recettes enregistrées et du formulaire
+ * de création / modification.
  */
 
 /** Ingrédient utilisé par une recette (itemId null = eau ou sel). */
@@ -28,6 +29,25 @@ export interface SavedRecipe {
   ingredients: RecipeIngredient[];
   steps: string[];
   createdAt: string;
+}
+
+/** Données d'une recette à enregistrer (validées). */
+export type SavedRecipeInput = Omit<SavedRecipe, 'id' | 'createdAt'>;
+
+/** Ingrédient tel que saisi dans le formulaire de recette. */
+export interface IngredientDraft {
+  name: string;
+  quantityText: string;
+  unit: string;
+  itemId: number | null;
+}
+
+/** Valeurs brutes du formulaire de recette (validées ensuite par RecipeValidation). */
+export interface RecipeDraft {
+  title: string;
+  prepTimeText: string;
+  ingredients: IngredientDraft[];
+  steps: string[];
 }
 
 /** Paramètres de génération (0 minute = pas de limite). */

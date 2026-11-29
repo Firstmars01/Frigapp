@@ -1,6 +1,6 @@
 /**
  * Fichier : RecipeCard.tsx
- * Rôle : fiche d'une recette générée, avec les boutons "J'ai cuisiné cette recette" et "Sauvegarder".
+ * Rôle : fiche d'une recette générée, avec les boutons "Cuisiné" (rapide / ajuster) et "Sauvegarder".
  */
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,13 +8,15 @@ import type { Palette } from '@/constants/Colors';
 import { usePalette, useThemedStyles } from '@/hooks/useTheme';
 import type { GeneratedRecipe } from '@/types/Recipe';
 import { AppButton } from '@/components/common/AppButton';
+import { CookActions } from '@/components/recipes/CookActions';
 import { RecipeDetails } from '@/components/recipes/RecipeDetails';
 
 interface RecipeCardProps {
   recipe: GeneratedRecipe;
   cooked: boolean;
   saved: boolean;
-  onCook: () => void;
+  onQuickCook: () => void;
+  onAdjustCook: () => void;
   onSave: () => void;
 }
 
@@ -23,7 +25,7 @@ interface RecipeCardProps {
  * @param props recette, états et actions
  * @returns élément
  */
-export function RecipeCard({ recipe, cooked, saved, onCook, onSave }: RecipeCardProps) {
+export function RecipeCard({ recipe, cooked, saved, onQuickCook, onAdjustCook, onSave }: RecipeCardProps) {
   const palette = usePalette();
   const styles = useThemedStyles(createStyles);
   return (
@@ -37,13 +39,7 @@ export function RecipeCard({ recipe, cooked, saved, onCook, onSave }: RecipeCard
       </View>
       <RecipeDetails ingredients={recipe.ingredientsUsed} steps={recipe.steps} />
       <View style={styles.actions}>
-        <AppButton
-          label={cooked ? 'Stock mis à jour' : "J'ai cuisiné cette recette"}
-          icon="restaurant-outline"
-          variant="primary"
-          disabled={cooked}
-          onPress={onCook}
-        />
+        <CookActions done={cooked} onQuick={onQuickCook} onAdjust={onAdjustCook} />
         <AppButton
           label={saved ? 'Sauvegardée' : 'Sauvegarder'}
           icon={saved ? 'bookmark' : 'bookmark-outline'}

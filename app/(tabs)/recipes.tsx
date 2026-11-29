@@ -1,18 +1,18 @@
 /**
  * Fichier : app/(tabs)/recipes.tsx
- * Rôle : écran Recettes IA, avec deux sous-onglets : "Générer" et "Favoris".
+ * Rôle : écran Recettes, avec deux sous-onglets : "Générer" (IA) et "Mes recettes".
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ChipGroup, type ChipOption } from '@/components/common/ChipGroup';
-import { FavoriteRecipesList } from '@/components/recipes/FavoriteRecipesList';
+import { MyRecipesList } from '@/components/recipes/MyRecipesList';
 import { RecipeGenerator } from '@/components/recipes/RecipeGenerator';
 
-type RecipeTab = 'generate' | 'favorites';
+type RecipeTab = 'generate' | 'mine';
 
 const TAB_OPTIONS: ChipOption<RecipeTab>[] = [
   { value: 'generate', label: 'Générer', icon: 'sparkles-outline' },
-  { value: 'favorites', label: 'Favoris', icon: 'bookmark-outline' },
+  { value: 'mine', label: 'Mes recettes', icon: 'book-outline' },
 ];
 
 /**
@@ -26,7 +26,7 @@ export default function RecipesScreen() {
       <View style={styles.tabs}>
         <ChipGroup options={TAB_OPTIONS} selected={tab} onSelect={setTab} />
       </View>
-      <View style={styles.body}>{tab === 'generate' ? <RecipeGenerator /> : <FavoriteRecipesList />}</View>
+      <View style={styles.body}>{tab === 'generate' ? <RecipeGenerator /> : <MyRecipesList />}</View>
     </View>
   );
 }

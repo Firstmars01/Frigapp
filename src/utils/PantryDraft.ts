@@ -14,7 +14,8 @@ export function emptyDraft(overrides: Partial<PantryItemDraft> = {}): PantryItem
   return {
     name: '',
     category: 'Frigo',
-    quantityText: '1',
+    // Vide par défaut : la saisie remplace directement (vide = 1 à l'enregistrement)
+    quantityText: '',
     unit: 'unité',
     expiryDate: null,
     isPermanent: false,

@@ -1,6 +1,6 @@
 /**
  * Fichier : app/(tabs)/index.tsx
- * Rôle : écran Inventaire (filtres par zone, badges de péremption, +/-, édition,
+ * Rôle : écran Inventaire (recherche par nom, filtres par zone, badges de péremption, +/-, édition,
  * suppression, ajout manuel, ajout aux courses des articles épuisés).
  */
 import { useMemo, useState } from 'react';
@@ -15,6 +15,7 @@ import { filterItems, type InventoryFilter } from '@/utils/InventoryFilters';
 import { draftFromItem, emptyDraft } from '@/utils/PantryDraft';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SearchBar } from '@/components/common/SearchBar';
 import { ItemFormModal } from '@/components/inventory/ItemFormModal';
 import { PantryItemRow } from '@/components/inventory/PantryItemRow';
 import { ZoneFilterBar } from '@/components/inventory/ZoneFilterBar';
@@ -28,10 +29,11 @@ const NO_ITEMS: PantryItem[] = [];
 export default function InventoryScreen() {
   const { data: items, error, reload } = useFocusData(PantryRepository.findAll, NO_ITEMS, "Impossible de charger l'inventaire.");
   const [filter, setFilter] = useState<InventoryFilter>('Tous');
+  const [query, setQuery] = useState('');
   const [formVisible, setFormVisible] = useState(false);
   const [editing, setEditing] = useState<PantryItem | null>(null);
 
-  const visibleItems = useMemo(() => filterItems(items, filter), [items, filter]);
+  const visibleItems = useMemo(() => filterItems(items, filter, query), [items, filter, query]);
   const formInitial = useMemo(() => (editing ? draftFromItem(editing) : emptyDraft()), [editing]);
 
   /**
@@ -94,17 +96,19 @@ export default function InventoryScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.filters}>
+        <SearchBar value={query} onChangeText={setQuery} />
         <ZoneFilterBar selected={filter} onSelect={setFilter} />
       </View>
       <FlatList
         data={visibleItems}
         keyExtractor={(item) => String(item.id)}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <EmptyState
             icon={error ? 'alert-circle-outline' : 'file-tray-outline'}
-            title={error ?? 'Rien ici pour le moment'}
-            message={error ? undefined : 'Ajoute un produit manuellement ou via le scanner.'}
+            title={error ?? (query.trim() ? 'Aucun résultat' : 'Rien ici pour le moment')}
+            message={error || query.trim() ? undefined : 'Ajoute un produit manuellement ou via le scanner.'}
           />
         }
         renderItem={({ item }) => (
@@ -134,7 +138,7 @@ export default function InventoryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  filters: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  filters: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, gap: 10 },
   list: { padding: 16, gap: 10, flexGrow: 1 },
   footer: { padding: 16, paddingTop: 0 },
 });

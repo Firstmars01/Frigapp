@@ -84,7 +84,7 @@ export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>): Gen
         unit: sanitizeText(entry.unit, 20),
       }));
       return {
-        title: sanitizeText(recipe.title, 120),
+        title: sanitizeText(recipe.title, LIMITS.recipeTitleMax),
         prepTimeMinutes: clampInt(recipe.prep_time_minutes, 1, 600),
         urgencyScore: clampInt(recipe.urgency_score, 0, 100),
         ingredientsUsed: ingredients,

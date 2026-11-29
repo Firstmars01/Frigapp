@@ -1,26 +1,18 @@
 /**
  * Fichier : RecipeService.ts
- * Rôle : génération de recettes depuis le stock, déstockage après cuisson, sauvegarde en favori.
+ * Rôle : génération de recettes depuis le stock, sauvegarde, création et modification
+ * des recettes (la déduction du stock est dans CookingService).
  */
 import { LIMITS } from '@/constants/Config';
-import { runInTransaction } from '@/database/Database';
 import * as PantryRepository from '@/database/PantryRepository';
 import * as RecipeRepository from '@/database/RecipeRepository';
 import type { PantryItem } from '@/types/Pantry';
-import type { GeneratedRecipe, RecipeRequest } from '@/types/Recipe';
+import type { GeneratedRecipe, RecipeDraft, RecipeRequest } from '@/types/Recipe';
 import { daysUntil } from '@/utils/DateUtils';
-import { UserFacingError } from '@/utils/Errors';
-import { roundQuantity, sanitizeText } from '@/utils/Sanitize';
-import { convertQuantity } from '@/utils/UnitConversion';
+import { UserFacingError, ValidationError } from '@/utils/Errors';
+import { sanitizeText } from '@/utils/Sanitize';
 import * as GeminiService from '@/services/gemini/GeminiService';
-import { refreshSilently } from '@/services/NotificationService';
-
-/** Bilan du déstockage après cuisson. */
-export interface CookResult {
-  updatedCount: number;
-  depleted: PantryItem[];
-  skipped: string[];
-}
+import { validateRecipeDraft } from '@/services/RecipeValidation';
 
 /**
  * Indique si un article peut être proposé à l'IA (les produits périmés sont exclus par sécurité).
@@ -49,34 +41,6 @@ export async function generateFromStock(request: RecipeRequest): Promise<Generat
 }
 
 /**
- * Déduit de l'inventaire les quantités utilisées (hors articles permanents).
- * Les articles épuisés restent en base à 0 (affichés grisés, "à racheter").
- * @param recipe recette cuisinée
- * @returns bilan
- */
-export async function cookRecipe(recipe: GeneratedRecipe): Promise<CookResult> {
-  const result: CookResult = { updatedCount: 0, depleted: [], skipped: [] };
-  await runInTransaction(async () => {
-    for (const ingredient of recipe.ingredientsUsed) {
-      if (ingredient.itemId === null) continue;
-      const item = await PantryRepository.findById(ingredient.itemId);
-      if (!item || item.isPermanent) continue;
-      const used = convertQuantity(ingredient.quantityUsed, ingredient.unit, item.unit);
-      if (used === null) {
-        result.skipped.push(item.name);
-        continue;
-      }
-      const remaining = Math.max(0, roundQuantity(item.quantity - used));
-      await PantryRepository.updateQuantity(item.id, remaining);
-      result.updatedCount++;
-      if (remaining === 0 && item.quantity > 0) result.depleted.push(item);
-    }
-  });
-  await refreshSilently();
-  return result;
-}
-
-/**
  * Sauvegarde une recette en favori (sans doublon de titre).
  * @param recipe recette
  * @returns "saved" ou "duplicate"
@@ -90,6 +54,30 @@ export async function saveRecipe(recipe: GeneratedRecipe): Promise<'saved' | 'du
     steps: recipe.steps,
   });
   return 'saved';
+}
+
+/**
+ * Crée une recette manuelle.
+ * @param draft valeurs du formulaire
+ * @returns identifiant créé
+ * @throws ValidationError si invalide ou si le titre est déjà pris
+ */
+export async function createRecipe(draft: RecipeDraft): Promise<number> {
+  const input = validateRecipeDraft(draft);
+  if (await RecipeRepository.existsByTitle(input.title)) throw new ValidationError('Une recette porte déjà ce nom.');
+  return RecipeRepository.insert(input);
+}
+
+/**
+ * Modifie une recette enregistrée.
+ * @param id identifiant
+ * @param draft valeurs du formulaire
+ * @throws ValidationError si invalide ou si le titre est pris par une autre recette
+ */
+export async function updateRecipe(id: number, draft: RecipeDraft): Promise<void> {
+  const input = validateRecipeDraft(draft);
+  if (await RecipeRepository.existsByTitle(input.title, id)) throw new ValidationError('Une recette porte déjà ce nom.');
+  await RecipeRepository.update(id, input);
 }
 
 /**

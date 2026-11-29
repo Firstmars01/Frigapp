@@ -1,11 +1,12 @@
 /**
  * Fichier : RecipeRepository.ts
- * Rôle : accès à la table saved_recipes (recettes favorites).
+ * Rôle : accès à la table saved_recipes (recettes enregistrées : favoris IA et recettes manuelles).
  * Les colonnes JSON sont revalidées à la lecture pour résister à une donnée corrompue.
  */
 import { z } from 'zod';
-import type { RecipeIngredient, SavedRecipe } from '@/types/Recipe';
+import type { RecipeIngredient, SavedRecipe, SavedRecipeInput } from '@/types/Recipe';
 import { nowIso } from '@/utils/DateUtils';
+import { hasSameTitle, type TitleEntry } from '@/utils/TitleMatching';
 import { getDatabase } from '@/database/Database';
 
 interface RecipeRow {
@@ -27,8 +28,7 @@ const IngredientsSchema = z.array(
 );
 const StepsSchema = z.array(z.string());
 
-/** Données d'une recette à sauvegarder. */
-export type SavedRecipeInput = Omit<SavedRecipe, 'id' | 'createdAt'>;
+export type { SavedRecipeInput };
 
 /**
  * Lit une colonne JSON et la valide.
@@ -74,17 +74,16 @@ export async function findAll(): Promise<SavedRecipe[]> {
 }
 
 /**
- * Vérifie si une recette du même titre existe déjà.
+ * Vérifie si une recette du même titre existe déjà (comparaison sans accents ni majuscules,
+ * faite en JavaScript car COLLATE NOCASE de SQLite ignore les lettres accentuées).
  * @param title titre
+ * @param excludeId recette à ignorer (celle en cours de modification)
  * @returns vrai si déjà sauvegardée
  */
-export async function existsByTitle(title: string): Promise<boolean> {
+export async function existsByTitle(title: string, excludeId: number | null = null): Promise<boolean> {
   const db = await getDatabase();
-  const row = await db.getFirstAsync<{ id: number }>(
-    'SELECT id FROM saved_recipes WHERE title = ? COLLATE NOCASE LIMIT 1',
-    [title],
-  );
-  return row !== null;
+  const rows = await db.getAllAsync<TitleEntry>('SELECT id, title FROM saved_recipes');
+  return hasSameTitle(rows, title, excludeId);
 }
 
 /**
@@ -99,6 +98,19 @@ export async function insert(input: SavedRecipeInput): Promise<number> {
     [input.title, input.prepTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), nowIso()],
   );
   return result.lastInsertRowId;
+}
+
+/**
+ * Modifie une recette enregistrée (requête préparée).
+ * @param id identifiant
+ * @param input recette validée
+ */
+export async function update(id: number, input: SavedRecipeInput): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE saved_recipes SET title = ?, prep_time_minutes = ?, ingredients_json = ?, steps_json = ? WHERE id = ?',
+    [input.title, input.prepTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), id],
+  );
 }
 
 /**

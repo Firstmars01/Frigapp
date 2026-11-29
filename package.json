@@ -9,7 +9,8 @@
     "setup:deps": "expo install expo-router expo-sqlite expo-secure-store expo-camera expo-notifications expo-file-system expo-sharing expo-document-picker expo-constants expo-linking expo-status-bar expo-system-ui react react-dom react-native react-native-safe-area-context react-native-screens @expo/vector-icons expo-font @react-native-community/datetimepicker zod && expo install typescript @types/react -- --save-dev",
     "typecheck": "tsc --noEmit",
     "android:prebuild": "expo prebuild --platform android --clean",
-    "doctor": "npx expo-doctor@latest"
+    "doctor": "npx expo-doctor@latest",
+    "test": "node --experimental-strip-types --no-warnings --import ./tests/support/RegisterAliases.mjs --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

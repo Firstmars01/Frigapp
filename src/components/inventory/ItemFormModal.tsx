@@ -104,6 +104,9 @@ export function ItemFormModal({ visible, title, initial, notice, onClose, onSubm
             onChangeText={(text) => update('quantityText', text)}
             keyboardType="decimal-pad"
             maxLength={10}
+            placeholder="Ex : 250 (vide = 1)"
+            // En modification, toucher le champ sélectionne la valeur pour la remplacer
+            selectTextOnFocus
           />
           <View style={styles.group}>
             <Text style={styles.label}>Unité</Text>
