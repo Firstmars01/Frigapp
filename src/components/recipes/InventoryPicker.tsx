@@ -7,11 +7,11 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import type { Palette } from '@/constants/Colors';
 import { useThemedStyles } from '@/hooks/useTheme';
 import type { PantryItem } from '@/types/Pantry';
+import { describeStock } from '@/utils/Format';
 import { matchesSearch } from '@/utils/TextSearch';
 import { AppButton } from '@/components/common/AppButton';
 import { ModalSheet } from '@/components/common/ModalSheet';
 import { SearchBar } from '@/components/common/SearchBar';
-import { describeItem } from '@/components/recipes/LinkedItemButton';
 
 // Limite d'affichage pour garder la fenêtre fluide (la recherche affine)
 const MAX_VISIBLE = 80;
@@ -52,7 +52,7 @@ export function InventoryPicker({ visible, items, onSelect, onClose, onUnlink }:
       {matches.map((item) => (
         <Pressable key={item.id} style={styles.row} accessibilityRole="button" onPress={() => onSelect(item)}>
           <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.meta}>{describeItem(item)}</Text>
+          <Text style={styles.meta}>{describeStock(item)}</Text>
         </Pressable>
       ))}
     </ModalSheet>

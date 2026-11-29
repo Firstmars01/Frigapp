@@ -12,6 +12,7 @@ import type { ShoppingDraft, ShoppingItem } from '@/types/Shopping';
 import { toUserMessage } from '@/utils/Errors';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
+import { PantryPickerModal } from '@/components/shopping/PantryPickerModal';
 import { ShoppingFormModal } from '@/components/shopping/ShoppingFormModal';
 import { ShoppingItemRow } from '@/components/shopping/ShoppingItemRow';
 
@@ -24,6 +25,7 @@ const NO_ITEMS: ShoppingItem[] = [];
 export default function ShoppingScreen() {
   const { data: items, error, reload } = useFocusData(ShoppingRepository.findAll, NO_ITEMS, 'Impossible de charger la liste.');
   const [formVisible, setFormVisible] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
   const [storing, setStoring] = useState(false);
   const checkedCount = items.filter((item) => item.isChecked).length;
 
@@ -51,6 +53,25 @@ export default function ShoppingScreen() {
     if (outcome === 'exists') Alert.alert('Déjà dans la liste', 'Ce produit est déjà à acheter.');
   };
 
+  /** Demande d'où vient le produit à ajouter : nouveau ou déjà connu de l'inventaire. */
+  const chooseAddMode = () => {
+    Alert.alert('Ajouter aux courses', 'Quel produit veux-tu ajouter ?', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Nouveau produit', onPress: () => setFormVisible(true) },
+      { text: "Depuis l'inventaire", onPress: () => setPickerVisible(true) },
+    ]);
+  };
+
+  /**
+   * Ferme la fenêtre "Depuis l'inventaire" après l'ajout et recharge la liste.
+   * @param count nombre de produits ajoutés
+   */
+  const handlePantryAdded = async (count: number) => {
+    setPickerVisible(false);
+    await reload();
+    if (count === 0) Alert.alert('Déjà dans la liste', 'Ces produits sont déjà à acheter.');
+  };
+
   /** Range les produits cochés dans l'inventaire. */
   const storeChecked = async () => {
     setStoring(true);
@@ -76,7 +97,7 @@ export default function ShoppingScreen() {
           <EmptyState
             icon={error ? 'alert-circle-outline' : 'cart-outline'}
             title={error ?? 'Liste de courses vide'}
-            message={error ? undefined : "Ajoute un produit, ou utilise l'icône panier sur un article épuisé de l'inventaire."}
+            message={error ? undefined : "Appuie sur Ajouter : nouveau produit ou produit déjà dans ton inventaire."}
           />
         }
         renderItem={({ item }) => (
@@ -97,9 +118,10 @@ export default function ShoppingScreen() {
             onPress={() => void storeChecked()}
           />
         ) : null}
-        <AppButton label="Ajouter un produit" icon="add" onPress={() => setFormVisible(true)} />
+        <AppButton label="Ajouter" icon="add" onPress={chooseAddMode} />
       </View>
       <ShoppingFormModal visible={formVisible} onClose={() => setFormVisible(false)} onSubmit={submitForm} />
+      <PantryPickerModal visible={pickerVisible} onClose={() => setPickerVisible(false)} onAdded={(count) => void handlePantryAdded(count)} />
     </View>
   );
 }

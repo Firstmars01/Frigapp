@@ -1,7 +1,8 @@
 /**
  * Fichier : Format.ts
- * Rôle : formatage des nombres pour l'affichage (virgule française, décimales inutiles retirées).
+ * Rôle : formatage pour l'affichage (quantités en virgule française, pluriels, état du stock).
  */
+import type { PantryItem } from '@/types/Pantry';
 
 /**
  * Formate une quantité pour l'affichage.
@@ -11,6 +12,17 @@
 export function formatQuantity(value: number): string {
   if (Number.isInteger(value)) return String(value);
   return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+}
+
+/**
+ * Décrit le stock d'un produit (zone et quantité restante).
+ * @param item produit
+ * @returns texte, ex : "Frigo - 500 g", "Placard - permanent" ou "Frigo - épuisé"
+ */
+export function describeStock(item: Pick<PantryItem, 'category' | 'quantity' | 'unit' | 'isPermanent'>): string {
+  if (item.isPermanent) return `${item.category} - permanent`;
+  if (item.quantity <= 0) return `${item.category} - épuisé`;
+  return `${item.category} - ${formatQuantity(item.quantity)} ${item.unit}`;
 }
 
 /**

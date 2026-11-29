@@ -11,7 +11,7 @@ import type { PantryItem } from '@/types/Pantry';
 import type { CookLine } from '@/utils/CookPlan';
 import { IconButton } from '@/components/common/IconButton';
 import { LinkedItemButton } from '@/components/recipes/LinkedItemButton';
-import { QuantityUnitInput } from '@/components/recipes/QuantityUnitInput';
+import { QuantityUnitInput } from '@/components/common/QuantityUnitInput';
 
 interface CookLineRowProps {
   line: CookLine;

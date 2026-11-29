@@ -1,6 +1,7 @@
 /**
  * Fichier : ShoppingService.ts
- * Rôle : liste de courses (ajout manuel ou depuis un article épuisé, rangement des achats dans l'inventaire).
+ * Rôle : liste de courses (ajout manuel, depuis un article épuisé ou depuis l'inventaire,
+ * rangement des achats dans l'inventaire).
  */
 import { UNIT_DEFAULT_QUANTITY } from '@/constants/Categories';
 import { LIMITS } from '@/constants/Config';
@@ -9,6 +10,7 @@ import * as PantryRepository from '@/database/PantryRepository';
 import * as ShoppingRepository from '@/database/ShoppingRepository';
 import type { PantryItem } from '@/types/Pantry';
 import type { ShoppingDraft } from '@/types/Shopping';
+import { buildShoppingInputs, type ShoppingSelection } from '@/utils/ShoppingSelection';
 import { roundQuantity } from '@/utils/Sanitize';
 import { convertQuantity } from '@/utils/UnitConversion';
 import { refreshSilently } from '@/services/NotificationService';
@@ -44,6 +46,26 @@ export async function addFromPantryItems(items: PantryItem[]): Promise<number> {
     });
     added++;
   }
+  return added;
+}
+
+/**
+ * Ajoute à la liste les produits de l'inventaire choisis, avec leur quantité (tout ou rien).
+ * Les lignes restent reliées au produit : "Ranger" le réapprovisionnera au lieu d'en créer un autre.
+ * @param selections produits cochés et quantités
+ * @returns nombre de lignes ajoutées (les produits déjà dans la liste sont ignorés)
+ * @throws ValidationError si une quantité ou une unité est invalide
+ */
+export async function addFromSelection(selections: ShoppingSelection[]): Promise<number> {
+  const inputs = buildShoppingInputs(selections);
+  let added = 0;
+  await runInTransaction(async () => {
+    for (const input of inputs) {
+      if (await ShoppingRepository.existsPendingByName(input.name)) continue;
+      await ShoppingRepository.insert(input);
+      added++;
+    }
+  });
   return added;
 }
 

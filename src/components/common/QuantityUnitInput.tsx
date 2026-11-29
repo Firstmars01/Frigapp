@@ -1,6 +1,6 @@
 /**
  * Fichier : QuantityUnitInput.tsx
- * Rôle : saisie d'une quantité et choix de son unité (formulaires de recette et de cuisson).
+ * Rôle : saisie d'une quantité et choix de son unité (recettes, cuisson, courses).
  */
 import { StyleSheet, TextInput, View } from 'react-native';
 import { UNITS, type Unit } from '@/constants/Categories';

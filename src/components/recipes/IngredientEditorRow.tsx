@@ -11,7 +11,7 @@ import type { PantryItem } from '@/types/Pantry';
 import type { IngredientDraft } from '@/types/Recipe';
 import { IconButton } from '@/components/common/IconButton';
 import { LinkedItemButton } from '@/components/recipes/LinkedItemButton';
-import { QuantityUnitInput } from '@/components/recipes/QuantityUnitInput';
+import { QuantityUnitInput } from '@/components/common/QuantityUnitInput';
 
 interface IngredientEditorRowProps {
   ingredient: IngredientDraft;
