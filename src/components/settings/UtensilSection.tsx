@@ -19,9 +19,13 @@ import { Section } from '@/components/common/Section';
 export function UtensilSection() {
   const styles = useThemedStyles(createStyles);
   const [selected, setSelected] = useState<Utensil[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    RecipePreferencesService.getUtensils().then(setSelected).catch(() => setSelected([]));
+    RecipePreferencesService.getUtensils()
+      .then(setSelected)
+      .catch(() => setSelected([]))
+      .finally(() => setLoaded(true));
   }, []);
 
   /**
@@ -29,6 +33,7 @@ export function UtensilSection() {
    * @param utensil ustensile
    */
   const toggle = (utensil: Utensil) => {
+    if (!loaded) return;
     const next = selected.includes(utensil) ? selected.filter((other) => other !== utensil) : [...selected, utensil];
     setSelected(next);
     RecipePreferencesService.setUtensils(next).catch(() => Alert.alert('Erreur', 'Impossible d\'enregistrer les ustensiles.'));

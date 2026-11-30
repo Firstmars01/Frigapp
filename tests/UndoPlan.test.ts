@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLastCook, computeRestores, parseLastCook } from '@/utils/UndoPlan';
+import { buildLastCook, computeRestores, msUntilUndoExpires, parseLastCook } from '@/utils/UndoPlan';
 import { makeItem } from './Fixtures';
 
 const NOW = new Date('2026-11-30T12:00:00.000Z');
@@ -44,4 +44,10 @@ test('jamais au-delà du maximum autorisé', () => {
   const last = { title: 'x', cookedAt: NOW.toISOString(), restores: [{ itemId: 1, amount: 99_999 }] };
   const full = makeItem({ id: 1, name: 'Farine', quantity: 50_000, unit: 'g' });
   assert.equal(computeRestores(last, [full])[0]?.quantity, 100_000);
+});
+
+test('délai avant expiration de l annulation', () => {
+  const last = { title: 'x', cookedAt: NOW.toISOString(), restores: [{ itemId: 1, amount: 1 }] };
+  assert.equal(msUntilUndoExpires(last, new Date('2026-11-30T23:00:00.000Z')), 13 * 60 * 60 * 1000);
+  assert.equal(msUntilUndoExpires(last, new Date('2026-12-02T00:00:00.000Z')), 0);
 });

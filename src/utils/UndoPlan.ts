@@ -61,6 +61,16 @@ export function parseLastCook(json: string | null, now: Date): LastCook | null {
 }
 
 /**
+ * Temps restant avant que la cuisson ne soit plus annulable.
+ * @param lastCook cuisson mémorisée
+ * @param now date actuelle
+ * @returns millisecondes (0 si déjà expirée)
+ */
+export function msUntilUndoExpires(lastCook: LastCook, now: Date): number {
+  return Math.max(0, Date.parse(lastCook.cookedAt) + UNDO_WINDOW_MS - now.getTime());
+}
+
+/**
  * Calcule la remise en stock : les quantités retirées sont rajoutées au stock actuel.
  * @param lastCook cuisson à annuler
  * @param items produits actuels de l'inventaire

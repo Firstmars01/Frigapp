@@ -8,27 +8,15 @@ import { RECIPE_THEMES } from '@/constants/RecipeOptions';
 import * as PantryRepository from '@/database/PantryRepository';
 import * as RecipeHistoryRepository from '@/database/RecipeHistoryRepository';
 import * as RecipeRepository from '@/database/RecipeRepository';
-import type { PantryItem } from '@/types/Pantry';
 import type { GeneratedRecipe, RecipeDraft, RecipeRequest, SavedRecipeInput } from '@/types/Recipe';
-import { daysUntil } from '@/utils/DateUtils';
 import { logDevError, UserFacingError, ValidationError } from '@/utils/Errors';
+import { isUsableForRecipes } from '@/utils/RecipeAvailability';
 import { removeKnownTitles } from '@/utils/RecipeDedup';
 import { clampServings } from '@/utils/RecipeScaling';
 import { sanitizeText } from '@/utils/Sanitize';
 import * as GeminiService from '@/services/gemini/GeminiService';
 import * as RecipePreferencesService from '@/services/RecipePreferencesService';
 import { validateRecipeDraft } from '@/services/RecipeValidation';
-
-/**
- * Indique si un article peut être proposé à l'IA (les produits périmés sont exclus par sécurité).
- * @param item article
- * @returns vrai si utilisable
- */
-function isUsable(item: PantryItem): boolean {
-  if (item.isPermanent) return true;
-  const days = daysUntil(item.expiryDate);
-  return days === null || days >= 0;
-}
 
 /**
  * Nettoie les filtres reçus de l'écran (valeurs hors liste ignorées).
@@ -53,7 +41,7 @@ function cleanRequest(request: RecipeRequest): RecipeRequest {
  * @returns recettes nouvelles (triées par urgence en mode anti-gaspi)
  */
 export async function generateFromStock(request: RecipeRequest): Promise<GeneratedRecipe[]> {
-  const usable = (await PantryRepository.findAvailableForRecipes()).filter(isUsable);
+  const usable = (await PantryRepository.findAvailableForRecipes()).filter((item) => isUsableForRecipes(item));
   if (!usable.some((item) => !item.isPermanent)) {
     throw new UserFacingError("Ajoute d'abord des produits non périmés à ton inventaire.");
   }

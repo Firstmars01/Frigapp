@@ -3,7 +3,7 @@
  * Rôle : sous-onglet "Générer" : filtres, appel IA, fiches recettes, déduction du stock et sauvegarde.
  * Les recettes générées restent affichées tant que l'app est ouverte (pas de nouvel appel IA).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { LIMITS } from '@/constants/Config';
@@ -48,11 +48,16 @@ export function RecipeGenerator() {
   const [loading, setLoading] = useState(false);
   const { cookQuick, openAdjust, adjustModalProps } = useCooking();
 
+  // Vrai dès que l'utilisateur change le nombre de personnes : la valeur enregistrée ne l'écrase plus
+  const servingsTouched = useRef(false);
+
   // Au premier affichage de la session : reprend le dernier nombre de personnes choisi
   useEffect(() => {
     if (servingsLoaded) return;
     RecipePreferencesService.getDefaultServings()
-      .then((servings) => setRequest((previous) => ({ ...previous, servings })))
+      .then((servings) => {
+        if (!servingsTouched.current) setRequest((previous) => ({ ...previous, servings }));
+      })
       .catch(() => undefined)
       .finally(() => setServingsLoaded(true));
   }, [servingsLoaded, setRequest, setServingsLoaded]);
@@ -62,7 +67,10 @@ export function RecipeGenerator() {
    * @param next nouveaux filtres
    */
   const changeRequest = (next: RecipeRequest) => {
-    if (next.servings !== request.servings) RecipePreferencesService.setDefaultServings(next.servings).catch(() => undefined);
+    if (next.servings !== request.servings) {
+      servingsTouched.current = true;
+      RecipePreferencesService.setDefaultServings(next.servings).catch(() => undefined);
+    }
     setRequest(next);
   };
 
