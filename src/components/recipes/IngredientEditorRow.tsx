@@ -44,6 +44,7 @@ export function IngredientEditorRow({ ingredient, linkedItem, onChange, onPickIt
         <IconButton icon="trash-outline" label="Retirer l'ingrédient" color={palette.danger} size={20} onPress={onRemove} />
       </View>
       <QuantityUnitInput
+        allowSpoons
         quantityText={ingredient.quantityText}
         unit={ingredient.unit}
         onChangeQuantity={(quantityText) => onChange({ quantityText })}

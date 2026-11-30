@@ -81,7 +81,10 @@ export default function InventoryScreen() {
   const confirmDelete = (item: PantryItem) => {
     Alert.alert('Supprimer ?', item.name, [
       { text: 'Annuler', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: () => void run(() => InventoryService.deleteItem(item.id)) },
+      { text: 'Supprimer', style: 'destructive', onPress: () => void run(async () => {
+        await InventoryService.deleteItem(item.id);
+        playSound('itemDeleted');
+      }) },
     ]);
   };
 

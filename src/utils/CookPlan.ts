@@ -30,7 +30,13 @@ export interface DeductionPlan {
   unlinked: string[];
   incompatible: string[];
   invalid: string[];
+  emptied: string[];
 }
+
+// Reste jugé négligeable : 25 % ou moins de la quantité utilisée (100 g, 80 g utilisés -> tout)
+const LEFTOVER_RATIO = 0.25;
+// Unités comptées à la pièce : jamais arrondies à zéro
+const COUNTED_UNITS: ReadonlySet<string> = new Set(['unité', 'pincée']);
 
 let keyCounter = 0;
 
@@ -71,13 +77,13 @@ export function buildCookLines(ingredients: RecipeIngredient[], items: PantryIte
 /**
  * Calcule les nouvelles quantités du stock.
  * Lignes sans quantité ignorées, quantités illisibles signalées, produits permanents jamais déduits,
- * plusieurs lignes sur un même produit additionnées, jamais sous zéro.
+ * plusieurs lignes sur un même produit additionnées, jamais sous zéro, petit reste vidé.
  * @param lines lignes de cuisson
  * @param items produits de l'inventaire
  * @returns plan de déduction
  */
 export function computeDeductions(lines: CookLine[], items: PantryItem[]): DeductionPlan {
-  const plan: DeductionPlan = { updates: [], unlinked: [], incompatible: [], invalid: [] };
+  const plan: DeductionPlan = { updates: [], unlinked: [], incompatible: [], invalid: [], emptied: [] };
   const usedById = new Map<number, number>();
   const itemsById = new Map(items.map((item) => [item.id, item]));
 
@@ -106,7 +112,13 @@ export function computeDeductions(lines: CookLine[], items: PantryItem[]): Deduc
 
   for (const [id, used] of usedById) {
     const item = itemsById.get(id);
-    if (item) plan.updates.push({ item, remaining: Math.max(0, roundQuantity(item.quantity - used)) });
+    if (!item) continue;
+    let remaining = Math.max(0, roundQuantity(item.quantity - used));
+    if (remaining > 0 && remaining <= used * LEFTOVER_RATIO && !COUNTED_UNITS.has(item.unit)) {
+      remaining = 0;
+      plan.emptied.push(item.name);
+    }
+    plan.updates.push({ item, remaining });
   }
   return plan;
 }

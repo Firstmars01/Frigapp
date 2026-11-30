@@ -26,6 +26,30 @@ export function describeStock(item: Pick<PantryItem, 'category' | 'quantity' | '
 }
 
 /**
+ * Formate une durée en minutes.
+ * @param minutes durée
+ * @returns texte, ex : "45 min", "2 h", "24 h 20"
+ */
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`;
+}
+
+/**
+ * Formate les temps d'une recette : temps actif, et temps total s'il est plus long (marinade, repos).
+ * @param prepMinutes temps actif
+ * @param totalMinutes temps total
+ * @returns texte, ex : "20 min actif, 24 h 20 au total", ou "" si inconnu
+ */
+export function formatRecipeTimes(prepMinutes: number | null, totalMinutes: number | null): string {
+  if (!prepMinutes) return totalMinutes ? `${formatDuration(totalMinutes)} au total` : '';
+  if (!totalMinutes || totalMinutes <= prepMinutes) return formatDuration(prepMinutes);
+  return `${formatDuration(prepMinutes)} actif, ${formatDuration(totalMinutes)} au total`;
+}
+
+/**
  * Formate un pluriel simple.
  * @param count nombre
  * @param singular forme au singulier

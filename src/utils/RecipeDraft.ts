@@ -2,6 +2,7 @@
  * Fichier : RecipeDraft.ts
  * Rôle : création des brouillons du formulaire de recette (vide ou depuis une recette existante).
  */
+import { LIMITS } from '@/constants/Config';
 import type { IngredientDraft, RecipeDraft, SavedRecipe } from '@/types/Recipe';
 import { roundQuantity } from '@/utils/Sanitize';
 
@@ -18,7 +19,14 @@ export function emptyIngredientDraft(): IngredientDraft {
  * @returns brouillon
  */
 export function emptyRecipeDraft(): RecipeDraft {
-  return { title: '', prepTimeText: '', ingredients: [emptyIngredientDraft()], steps: [''] };
+  return {
+    title: '',
+    servingsText: String(LIMITS.servingsDefault),
+    prepTimeText: '',
+    totalTimeText: '',
+    ingredients: [emptyIngredientDraft()],
+    steps: [''],
+  };
 }
 
 /**
@@ -29,7 +37,9 @@ export function emptyRecipeDraft(): RecipeDraft {
 export function draftFromRecipe(recipe: SavedRecipe): RecipeDraft {
   return {
     title: recipe.title,
+    servingsText: String(recipe.servings),
     prepTimeText: recipe.prepTimeMinutes ? String(recipe.prepTimeMinutes) : '',
+    totalTimeText: recipe.totalTimeMinutes ? String(recipe.totalTimeMinutes) : '',
     ingredients: recipe.ingredients.map((ingredient) => ({
       name: ingredient.name,
       quantityText: ingredient.quantityUsed > 0 ? String(roundQuantity(ingredient.quantityUsed)).replace('.', ',') : '',

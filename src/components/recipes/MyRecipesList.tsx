@@ -15,14 +15,14 @@ import * as RecipeService from '@/services/RecipeService';
 import { playSound } from '@/services/SoundService';
 import type { RecipeDraft, SavedRecipe } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
+import { formatRecipeTimes } from '@/utils/Format';
 import { draftFromRecipe, emptyRecipeDraft } from '@/utils/RecipeDraft';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { IconButton } from '@/components/common/IconButton';
-import { CookActions } from '@/components/recipes/CookActions';
 import { CookAdjustModal } from '@/components/recipes/CookAdjustModal';
-import { RecipeDetails } from '@/components/recipes/RecipeDetails';
 import { RecipeFormModal } from '@/components/recipes/RecipeFormModal';
+import { ScalableRecipeBody } from '@/components/recipes/ScalableRecipeBody';
 
 const NO_RECIPES: SavedRecipe[] = [];
 
@@ -77,7 +77,10 @@ export function MyRecipesList() {
         style: 'destructive',
         onPress: () => {
           RecipeService.deleteSavedRecipe(recipe.id)
-            .then(reload)
+            .then(() => {
+              playSound('itemDeleted');
+              return reload();
+            })
             .catch((caught: unknown) => Alert.alert('Erreur', toUserMessage(caught, 'Suppression impossible.')));
         },
       },
@@ -104,19 +107,24 @@ export function MyRecipesList() {
                   <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={18} color={palette.textMuted} />
                   <View style={styles.titleTexts}>
                     <Text style={styles.title}>{recipe.title}</Text>
-                    {recipe.prepTimeMinutes ? <Text style={styles.meta}>{recipe.prepTimeMinutes} min</Text> : null}
+                    <Text style={styles.meta}>
+                      {[`${recipe.servings} pers.`, formatRecipeTimes(recipe.prepTimeMinutes, recipe.totalTimeMinutes)].filter(Boolean).join(' - ')}
+                    </Text>
                   </View>
                 </Pressable>
                 <IconButton icon="create-outline" label="Modifier la recette" onPress={() => openForm(recipe)} />
                 <IconButton icon="trash-outline" label="Supprimer la recette" color={palette.danger} onPress={() => confirmDelete(recipe)} />
               </View>
               {expanded ? (
-                <>
-                  <RecipeDetails ingredients={recipe.ingredients} steps={recipe.steps} />
-                  {recipe.ingredients.length > 0 ? (
-                    <CookActions onQuick={() => cookQuick(recipe.ingredients)} onAdjust={() => openAdjust(recipe.ingredients)} />
-                  ) : null}
-                </>
+                <ScalableRecipeBody
+                  key={`${recipe.id}-${recipe.servings}`}
+                  title={recipe.title}
+                  servings={recipe.servings}
+                  ingredients={recipe.ingredients}
+                  steps={recipe.steps}
+                  onQuickCook={(target) => cookQuick(target)}
+                  onAdjustCook={(target) => openAdjust(target)}
+                />
               ) : null}
             </View>
           );

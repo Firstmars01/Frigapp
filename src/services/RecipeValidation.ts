@@ -7,16 +7,32 @@ import { LIMITS } from '@/constants/Config';
 import type { IngredientDraft, RecipeDraft, RecipeIngredient, SavedRecipeInput } from '@/types/Recipe';
 import { ValidationError } from '@/utils/Errors';
 import { parseQuantity, sanitizeText } from '@/utils/Sanitize';
-import { normalizeUnit } from '@/utils/UnitConversion';
+import { normalizeRecipeUnit } from '@/utils/UnitConversion';
 
 /**
- * Lit le temps de préparation (minutes entières, 1 à 24 h).
+ * Lit une durée en minutes entières.
  * @param raw texte saisi
+ * @param max durée maximale acceptée
  * @returns minutes, ou null si vide ou invalide
  */
-function parsePrepTime(raw: string): number | null {
+function parseMinutes(raw: string, max: number): number | null {
   const value = Number(raw.trim());
-  if (!raw.trim() || !Number.isInteger(value) || value < 1 || value > LIMITS.prepTimeMaxMinutes) return null;
+  if (!raw.trim() || !Number.isInteger(value) || value < 1 || value > max) return null;
+  return value;
+}
+
+/**
+ * Lit le nombre de personnes (vide = valeur par défaut).
+ * @param raw texte saisi
+ * @returns nombre de personnes
+ * @throws ValidationError hors de 1 à 12 ou non entier
+ */
+function parseServings(raw: string): number {
+  if (!raw.trim()) return LIMITS.servingsDefault;
+  const value = Number(raw.trim());
+  if (!Number.isInteger(value) || value < LIMITS.servingsMin || value > LIMITS.servingsMax) {
+    throw new ValidationError(`Nombre de personnes : de ${LIMITS.servingsMin} à ${LIMITS.servingsMax}.`);
+  }
   return value;
 }
 
@@ -33,7 +49,7 @@ function validateIngredient(draft: IngredientDraft): RecipeIngredient | null {
   const quantity = draft.quantityText.trim() === '' ? 0 : parseQuantity(draft.quantityText);
   if (quantity === null) throw new ValidationError(`Quantité invalide pour « ${name} ».`);
   // Unité vide = "unité" ; unité inconnue refusée pour ne pas fausser les déductions
-  const unit = draft.unit.trim() === '' ? 'unité' : normalizeUnit(draft.unit);
+  const unit = draft.unit.trim() === '' ? 'unité' : normalizeRecipeUnit(draft.unit);
   if (unit === null) throw new ValidationError(`Unité inconnue pour « ${name} », choisis-en une.`);
   const itemId = Number.isInteger(draft.itemId) && (draft.itemId ?? 0) > 0 ? draft.itemId : null;
   return { name, quantityUsed: quantity, unit, itemId };
@@ -58,5 +74,12 @@ export function validateRecipeDraft(draft: RecipeDraft): SavedRecipeInput {
   if (ingredients.length === 0 && steps.length === 0) {
     throw new ValidationError('Ajoute au moins un ingrédient ou une étape.');
   }
-  return { title, prepTimeMinutes: parsePrepTime(draft.prepTimeText), ingredients, steps };
+  return {
+    title,
+    servings: parseServings(draft.servingsText),
+    prepTimeMinutes: parseMinutes(draft.prepTimeText, LIMITS.prepTimeMaxMinutes),
+    totalTimeMinutes: parseMinutes(draft.totalTimeText, LIMITS.totalTimeMaxMinutes),
+    ingredients,
+    steps,
+  };
 }

@@ -1,0 +1,71 @@
+/**
+ * Fichier : MustUsePicker.tsx
+ * Rôle : choix de 1 à 3 produits de l'inventaire que les recettes doivent utiliser
+ * (pastilles retirables + fenêtre de choix avec recherche).
+ */
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { LIMITS } from '@/constants/Config';
+import { usePantryItems } from '@/hooks/usePantryItems';
+import type { PantryItem } from '@/types/Pantry';
+import { AppButton } from '@/components/common/AppButton';
+import { Chip } from '@/components/common/Chip';
+import { InventoryPicker } from '@/components/recipes/InventoryPicker';
+
+interface MustUsePickerProps {
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+}
+
+/**
+ * Produits imposés.
+ * @param props identifiants choisis et action
+ * @returns élément
+ */
+export function MustUsePicker({ selectedIds, onChange }: MustUsePickerProps) {
+  const [pickerVisible, setPickerVisible] = useState(false);
+  // Chargé une fois pour afficher les noms, rechargé à chaque ouverture du choix
+  const items = usePantryItems(true) ?? [];
+  const pickerItems = usePantryItems(pickerVisible) ?? [];
+  const names = useMemo(() => new Map(items.map((item) => [item.id, item.name])), [items]);
+  const choices = useMemo(
+    () => pickerItems.filter((item) => (item.quantity > 0 || item.isPermanent) && !selectedIds.includes(item.id)),
+    [pickerItems, selectedIds],
+  );
+
+  /**
+   * Ajoute le produit choisi.
+   * @param item produit
+   */
+  const add = (item: PantryItem) => {
+    setPickerVisible(false);
+    if (!selectedIds.includes(item.id)) onChange([...selectedIds, item.id].slice(0, LIMITS.mustUseMax));
+  };
+
+  return (
+    <View style={styles.container}>
+      {selectedIds.length > 0 ? (
+        <View style={styles.chips}>
+          {selectedIds.map((id) => (
+            <Chip
+              key={id}
+              label={names.get(id) ?? 'Produit'}
+              icon="close"
+              selected
+              onPress={() => onChange(selectedIds.filter((other) => other !== id))}
+            />
+          ))}
+        </View>
+      ) : null}
+      {selectedIds.length < LIMITS.mustUseMax ? (
+        <AppButton label="Imposer un produit" icon="add" variant="ghost" onPress={() => setPickerVisible(true)} />
+      ) : null}
+      <InventoryPicker visible={pickerVisible} items={choices} onSelect={add} onClose={() => setPickerVisible(false)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

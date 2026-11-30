@@ -4,7 +4,6 @@
  * quantité utilisée, unité, et bouton pour retirer la ligne.
  */
 import { StyleSheet, Text, View } from 'react-native';
-import type { Unit } from '@/constants/Categories';
 import type { Palette } from '@/constants/Colors';
 import { usePalette, useThemedStyles } from '@/hooks/useTheme';
 import type { PantryItem } from '@/types/Pantry';
@@ -37,11 +36,12 @@ export function CookLineRow({ line, item, onChange, onPickItem, onRemove }: Cook
       </View>
       <LinkedItemButton item={item} onPress={onPickItem} />
       <QuantityUnitInput
+        allowSpoons
         quantityText={line.quantityText}
         unit={line.unit}
         placeholder="0"
         onChangeQuantity={(quantityText) => onChange({ quantityText })}
-        onChangeUnit={(unit: Unit) => onChange({ unit })}
+        onChangeUnit={(unit) => onChange({ unit })}
       />
     </View>
   );

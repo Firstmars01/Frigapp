@@ -24,6 +24,7 @@ type PickerTarget = { kind: 'line'; key: string } | { kind: 'new' } | null;
 
 interface CookAdjustModalProps {
   visible: boolean;
+  title: string;
   ingredients: RecipeIngredient[];
   onClose: () => void;
   onCooked: (result: CookingService.CookResult) => void;
@@ -31,10 +32,10 @@ interface CookAdjustModalProps {
 
 /**
  * Fenêtre d'ajustement avant déduction.
- * @param props visibilité, ingrédients de la recette, actions
+ * @param props visibilité, titre et ingrédients de la recette, actions
  * @returns élément
  */
-export function CookAdjustModal({ visible, ingredients, onClose, onCooked }: CookAdjustModalProps) {
+export function CookAdjustModal({ visible, title, ingredients, onClose, onCooked }: CookAdjustModalProps) {
   const styles = useThemedStyles(createStyles);
   const loadedItems = usePantryItems(visible);
   const items = useMemo(() => loadedItems ?? [], [loadedItems]);
@@ -93,7 +94,7 @@ export function CookAdjustModal({ visible, ingredients, onClose, onCooked }: Coo
     setSaving(true);
     setError(null);
     try {
-      onCooked(await CookingService.cookLines(lines));
+      onCooked(await CookingService.cookLines(lines, title));
     } catch (caught) {
       setError(toUserMessage(caught, 'Mise à jour du stock impossible.'));
     } finally {

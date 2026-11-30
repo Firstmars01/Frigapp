@@ -7,6 +7,7 @@ import { ApiKeySection } from '@/components/settings/ApiKeySection';
 import { BackupSection } from '@/components/settings/BackupSection';
 import { NotificationSection } from '@/components/settings/NotificationSection';
 import { SoundSection } from '@/components/settings/SoundSection';
+import { UtensilSection } from '@/components/settings/UtensilSection';
 
 /**
  * Écran Réglages.
@@ -16,6 +17,7 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <ApiKeySection />
+      <UtensilSection />
       <NotificationSection />
       <SoundSection />
       <BackupSection />

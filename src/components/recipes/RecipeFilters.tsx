@@ -1,21 +1,29 @@
 /**
  * Fichier : RecipeFilters.tsx
- * Rôle : filtres de génération (mode Anti-Gaspi, temps maximum, envie ou contrainte).
+ * Rôle : filtres de génération : anti-gaspi, nombre de personnes, thème, produits imposés,
+ * temps (jusqu'aux recettes longues avec marinade), difficulté, envie libre.
  */
 import { StyleSheet, Text, View } from 'react-native';
 import type { Palette } from '@/constants/Colors';
 import { LIMITS } from '@/constants/Config';
+import { RECIPE_THEMES, RECIPE_THEME_LABELS, TIME_CHOICES, type RecipeDifficulty, type RecipeTheme } from '@/constants/RecipeOptions';
 import { useThemedStyles } from '@/hooks/useTheme';
 import type { RecipeRequest } from '@/types/Recipe';
 import { AppButton } from '@/components/common/AppButton';
 import { ChipGroup, type ChipOption } from '@/components/common/ChipGroup';
 import { FormField } from '@/components/common/FormField';
+import { ServingsStepper } from '@/components/common/ServingsStepper';
+import { MustUsePicker } from '@/components/recipes/MustUsePicker';
 
-const TIME_OPTIONS: ChipOption<number>[] = [
-  { value: 15, label: '15 min' },
-  { value: 30, label: '30 min' },
-  { value: 45, label: '45 min' },
-  { value: 0, label: 'Peu importe' },
+// "aucun" sert seulement à l'affichage : il correspond à un thème vide
+type ThemeChoice = RecipeTheme | 'aucun';
+const THEME_OPTIONS: ChipOption<ThemeChoice>[] = [
+  { value: 'aucun', label: 'Aucun' },
+  ...RECIPE_THEMES.map((theme) => ({ value: theme, label: RECIPE_THEME_LABELS[theme] })),
+];
+const DIFFICULTY_OPTIONS: ChipOption<RecipeDifficulty>[] = [
+  { value: 'simple', label: 'Simple' },
+  { value: 'elaborate', label: 'Élaborée (plus d\'épices et d\'étapes)' },
 ];
 
 interface RecipeFiltersProps {
@@ -32,29 +40,44 @@ interface RecipeFiltersProps {
  */
 export function RecipeFilters({ request, loading, onChange, onGenerate }: RecipeFiltersProps) {
   const styles = useThemedStyles(createStyles);
+
+  /**
+   * Modifie un filtre.
+   * @param patch champs modifiés
+   */
+  const update = (patch: Partial<RecipeRequest>) => onChange({ ...request, ...patch });
+
   return (
     <View style={styles.container}>
       <AppButton
         label={request.antiWaste ? 'Mode Anti-Gaspi : activé' : 'Mode Anti-Gaspi : désactivé'}
         icon="leaf-outline"
         variant={request.antiWaste ? 'primary' : 'secondary'}
-        onPress={() => onChange({ ...request, antiWaste: !request.antiWaste })}
+        onPress={() => update({ antiWaste: !request.antiWaste })}
       />
-      <Text style={styles.label}>Temps maximum</Text>
+      <ServingsStepper value={request.servings} onChange={(servings) => update({ servings })} />
+      <Text style={styles.label}>Thème</Text>
       <ChipGroup
-        options={TIME_OPTIONS}
-        selected={request.maxPrepMinutes}
-        onSelect={(maxPrepMinutes) => onChange({ ...request, maxPrepMinutes })}
+        options={THEME_OPTIONS}
+        selected={request.theme ?? 'aucun'}
+        onSelect={(theme) => update({ theme: theme === 'aucun' ? null : theme })}
+        scrollable
       />
+      <Text style={styles.label}>Produits à utiliser absolument (3 maximum)</Text>
+      <MustUsePicker selectedIds={request.mustUseIds} onChange={(mustUseIds) => update({ mustUseIds })} />
+      <Text style={styles.label}>Temps</Text>
+      <ChipGroup options={TIME_CHOICES} selected={request.maxPrepMinutes} onSelect={(maxPrepMinutes) => update({ maxPrepMinutes })} />
+      <Text style={styles.label}>Difficulté</Text>
+      <ChipGroup options={DIFFICULTY_OPTIONS} selected={request.difficulty} onSelect={(difficulty) => update({ difficulty })} />
       <FormField
         label="Envie ou contrainte (facultatif)"
-        placeholder="Ex : Végétarien, Sans four, Envie de pâtes"
+        placeholder="Ex : Sans gluten, Envie de pâtes, Plat d'hiver"
         value={request.wish}
         maxLength={LIMITS.wishMax}
-        onChangeText={(wish) => onChange({ ...request, wish })}
+        onChangeText={(wish) => update({ wish })}
       />
       <AppButton label="Générer 3 recettes" icon="sparkles-outline" variant="primary" loading={loading} onPress={onGenerate} />
-      <Text style={styles.hint}>Les produits déjà périmés ne sont jamais proposés.</Text>
+      <Text style={styles.hint}>Les produits périmés et les recettes déjà proposées ne sont jamais reproposés.</Text>
     </View>
   );
 }

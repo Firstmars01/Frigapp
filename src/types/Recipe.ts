@@ -3,6 +3,7 @@
  * Rôle : types des recettes générées par l'IA, des recettes enregistrées et du formulaire
  * de création / modification.
  */
+import type { RecipeDifficulty, RecipeTheme, Utensil } from '@/constants/RecipeOptions';
 
 /** Ingrédient utilisé par une recette (itemId null = eau ou sel). */
 export interface RecipeIngredient {
@@ -12,10 +13,12 @@ export interface RecipeIngredient {
   unit: string;
 }
 
-/** Recette proposée par l'IA. */
+/** Recette proposée par l'IA (prepTimeMinutes = temps actif, totalTimeMinutes = marinade comprise). */
 export interface GeneratedRecipe {
   title: string;
+  servings: number;
   prepTimeMinutes: number;
+  totalTimeMinutes: number;
   urgencyScore: number;
   ingredientsUsed: RecipeIngredient[];
   steps: string[];
@@ -25,7 +28,22 @@ export interface GeneratedRecipe {
 export interface SavedRecipe {
   id: number;
   title: string;
+  servings: number;
   prepTimeMinutes: number | null;
+  totalTimeMinutes: number | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  createdAt: string;
+}
+
+/** Recette de l'historique des générations (distincte des recettes enregistrées). */
+export interface HistoryRecipe {
+  id: number;
+  title: string;
+  servings: number;
+  prepTimeMinutes: number | null;
+  totalTimeMinutes: number | null;
+  urgencyScore: number;
   ingredients: RecipeIngredient[];
   steps: string[];
   createdAt: string;
@@ -45,14 +63,28 @@ export interface IngredientDraft {
 /** Valeurs brutes du formulaire de recette (validées ensuite par RecipeValidation). */
 export interface RecipeDraft {
   title: string;
+  servingsText: string;
   prepTimeText: string;
+  totalTimeText: string;
   ingredients: IngredientDraft[];
   steps: string[];
 }
 
-/** Paramètres de génération (0 minute = pas de limite). */
+/** Paramètres de génération. */
 export interface RecipeRequest {
   antiWaste: boolean;
+  // Minutes de temps actif maximum ; 0 = peu importe ; -1 = recettes longues (marinade, repos)
   maxPrepMinutes: number;
   wish: string;
+  servings: number;
+  theme: RecipeTheme | null;
+  // Produits de l'inventaire à utiliser obligatoirement (3 maximum)
+  mustUseIds: number[];
+  difficulty: RecipeDifficulty;
+}
+
+/** Contexte ajouté au message envoyé à l'IA. */
+export interface RecipePromptContext {
+  utensils: Utensil[];
+  avoidTitles: string[];
 }

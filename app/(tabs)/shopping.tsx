@@ -104,7 +104,10 @@ export default function ShoppingScreen() {
           <ShoppingItemRow
             item={item}
             onToggle={() => void run(() => ShoppingService.toggleChecked(item.id, !item.isChecked))}
-            onDelete={() => void run(() => ShoppingService.removeItem(item.id))}
+            onDelete={() => void run(async () => {
+              await ShoppingService.removeItem(item.id);
+              playSound('itemDeleted');
+            })}
           />
         )}
       />

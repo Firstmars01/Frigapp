@@ -7,7 +7,7 @@
 import { LIMITS, SETTING_KEYS } from '@/constants/Config';
 import * as SettingsRepository from '@/database/SettingsRepository';
 import type { DetectedItem, PantryItem } from '@/types/Pantry';
-import type { GeneratedRecipe, RecipeRequest } from '@/types/Recipe';
+import type { GeneratedRecipe, RecipePromptContext, RecipeRequest } from '@/types/Recipe';
 import { isValidModelName } from '@/utils/Sanitize';
 import { getApiKey, normalizeApiKey, saveApiKey } from '@/services/ApiKeyStore';
 import {
@@ -166,20 +166,25 @@ export async function analyzePhoto(base64Jpeg: string): Promise<DetectedItem[]> 
  * Génère 3 recettes à partir de l'inventaire.
  * @param items articles disponibles (déjà filtrés et limités)
  * @param request filtres choisis
+ * @param context ustensiles cochés et titres déjà vus
  * @returns recettes validées
  */
-export async function generateRecipes(items: PantryItem[], request: RecipeRequest): Promise<GeneratedRecipe[]> {
+export async function generateRecipes(
+  items: PantryItem[],
+  request: RecipeRequest,
+  context: RecipePromptContext,
+): Promise<GeneratedRecipe[]> {
   const raw = await callWithFallback((apiKey, model) =>
     generateJson({
       apiKey,
       model,
       systemInstruction: RECIPES_SYSTEM_PROMPT,
-      parts: [{ text: buildRecipesPrompt(items, request) }],
+      parts: [{ text: buildRecipesPrompt(items, request, context) }],
       responseSchema: RECIPES_RESPONSE_SCHEMA,
       temperature: 0.7,
     }),
   );
-  const recipes = toGeneratedRecipes(raw, new Set(items.map((item) => item.id)));
+  const recipes = toGeneratedRecipes(raw, new Set(items.map((item) => item.id)), request.servings);
   if (recipes.length === 0) {
     throw new GeminiError('bad_response', "L'IA a proposé des ingrédients absents de ton stock. Relance la génération.");
   }

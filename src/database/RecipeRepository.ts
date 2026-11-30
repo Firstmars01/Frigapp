@@ -3,47 +3,24 @@
  * Rôle : accès à la table saved_recipes (recettes enregistrées : favoris IA et recettes manuelles).
  * Les colonnes JSON sont revalidées à la lecture pour résister à une donnée corrompue.
  */
-import { z } from 'zod';
-import type { RecipeIngredient, SavedRecipe, SavedRecipeInput } from '@/types/Recipe';
+import type { SavedRecipe, SavedRecipeInput } from '@/types/Recipe';
 import { nowIso } from '@/utils/DateUtils';
 import { hasSameTitle, type TitleEntry } from '@/utils/TitleMatching';
 import { getDatabase } from '@/database/Database';
+import { parseIngredientsJson, parseStepsJson } from '@/database/RecipeJson';
 
 interface RecipeRow {
   id: number;
   title: string;
+  servings: number;
   prep_time_minutes: number | null;
+  total_time_minutes: number | null;
   ingredients_json: string;
   steps_json: string;
   created_at: string;
 }
 
-const IngredientsSchema = z.array(
-  z.object({
-    itemId: z.number().nullable(),
-    name: z.string(),
-    quantityUsed: z.number(),
-    unit: z.string(),
-  }),
-);
-const StepsSchema = z.array(z.string());
-
 export type { SavedRecipeInput };
-
-/**
- * Lit une colonne JSON et la valide.
- * @param json texte JSON
- * @param schema schéma attendu
- * @returns valeur validée, ou tableau vide si invalide
- */
-function parseJsonColumn<T>(json: string, schema: z.ZodType<T[]>): T[] {
-  try {
-    const result = schema.safeParse(JSON.parse(json));
-    return result.success ? result.data : [];
-  } catch {
-    return [];
-  }
-}
 
 /**
  * Convertit une ligne SQL en recette.
@@ -54,9 +31,11 @@ function mapRow(row: RecipeRow): SavedRecipe {
   return {
     id: row.id,
     title: row.title,
+    servings: row.servings,
     prepTimeMinutes: row.prep_time_minutes,
-    ingredients: parseJsonColumn<RecipeIngredient>(row.ingredients_json, IngredientsSchema),
-    steps: parseJsonColumn<string>(row.steps_json, StepsSchema),
+    totalTimeMinutes: row.total_time_minutes,
+    ingredients: parseIngredientsJson(row.ingredients_json),
+    steps: parseStepsJson(row.steps_json),
     createdAt: row.created_at,
   };
 }
@@ -68,7 +47,7 @@ function mapRow(row: RecipeRow): SavedRecipe {
 export async function findAll(): Promise<SavedRecipe[]> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<RecipeRow>(
-    'SELECT id, title, prep_time_minutes, ingredients_json, steps_json, created_at FROM saved_recipes ORDER BY created_at DESC',
+    'SELECT id, title, servings, prep_time_minutes, total_time_minutes, ingredients_json, steps_json, created_at FROM saved_recipes ORDER BY created_at DESC',
   );
   return rows.map(mapRow);
 }
@@ -94,8 +73,8 @@ export async function existsByTitle(title: string, excludeId: number | null = nu
 export async function insert(input: SavedRecipeInput): Promise<number> {
   const db = await getDatabase();
   const result = await db.runAsync(
-    'INSERT INTO saved_recipes (title, prep_time_minutes, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?, ?)',
-    [input.title, input.prepTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), nowIso()],
+    'INSERT INTO saved_recipes (title, servings, prep_time_minutes, total_time_minutes, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [input.title, input.servings, input.prepTimeMinutes, input.totalTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), nowIso()],
   );
   return result.lastInsertRowId;
 }
@@ -108,8 +87,8 @@ export async function insert(input: SavedRecipeInput): Promise<number> {
 export async function update(id: number, input: SavedRecipeInput): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
-    'UPDATE saved_recipes SET title = ?, prep_time_minutes = ?, ingredients_json = ?, steps_json = ? WHERE id = ?',
-    [input.title, input.prepTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), id],
+    'UPDATE saved_recipes SET title = ?, servings = ?, prep_time_minutes = ?, total_time_minutes = ?, ingredients_json = ?, steps_json = ? WHERE id = ?',
+    [input.title, input.servings, input.prepTimeMinutes, input.totalTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), id],
   );
 }
 

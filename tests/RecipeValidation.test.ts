@@ -16,6 +16,8 @@ function draft(overrides: Partial<RecipeDraft> = {}): RecipeDraft {
   return {
     title: 'Crêpes',
     prepTimeText: '20',
+    totalTimeText: '',
+    servingsText: '4',
     ingredients: [{ name: 'Farine', quantityText: '250', unit: 'g', itemId: 4 }],
     steps: ['Mélanger.'],
     ...overrides,
@@ -26,6 +28,8 @@ test('une recette valide est acceptée telle quelle', () => {
   assert.deepEqual(validateRecipeDraft(draft()), {
     title: 'Crêpes',
     prepTimeMinutes: 20,
+    totalTimeMinutes: null,
+    servings: 4,
     ingredients: [{ name: 'Farine', quantityUsed: 250, unit: 'g', itemId: 4 }],
     steps: ['Mélanger.'],
   });
@@ -59,7 +63,9 @@ test('quantité vide = 0 (affiché sans dose), virgule acceptée, texte refusé'
 test('les unités sont normalisées, une unité inconnue est refusée', () => {
   const ing = (unit: string) => draft({ ingredients: [{ name: 'Lait', quantityText: '1', unit, itemId: null }] });
   assert.equal(validateRecipeDraft(ing('Grammes')).ingredients[0]?.unit, 'g');
-  assert.throws(() => validateRecipeDraft(ing('cuillère à soupe')), /Unité inconnue pour « Lait »/);
+  assert.throws(() => validateRecipeDraft(ing('bidon')), /Unité inconnue pour « Lait »/);
+  // Les cuillères sont des unités de recette valides
+  assert.equal(validateRecipeDraft(ing('cuillère à soupe')).ingredients[0]?.unit, 'c. à s.');
   assert.equal(validateRecipeDraft(ing('')).ingredients[0]?.unit, 'unité');
 });
 
@@ -91,10 +97,24 @@ test('modifier une recette sans rien changer la conserve à l identique', async 
     id: 1,
     title: 'Pâtes',
     prepTimeMinutes: 15,
+    totalTimeMinutes: 1460,
+    servings: 3,
     ingredients: [{ name: 'Pâtes', quantityUsed: 0.25, unit: 'kg', itemId: 3 }, { name: 'Sel', quantityUsed: 0, unit: 'pincée', itemId: null }],
     steps: ['Cuire.'],
     createdAt: '',
   };
   const { id: _id, createdAt: _createdAt, ...expected } = saved;
   assert.deepEqual(validateRecipeDraft(draftFromRecipe(saved)), expected);
+});
+
+test('nombre de personnes : vide = 2, de 1 à 12, sinon refusé', () => {
+  assert.equal(validateRecipeDraft(draft({ servingsText: '' })).servings, 2);
+  assert.equal(validateRecipeDraft(draft({ servingsText: '12' })).servings, 12);
+  assert.throws(() => validateRecipeDraft(draft({ servingsText: '0' })), /personnes/);
+  assert.throws(() => validateRecipeDraft(draft({ servingsText: '2,5' })), /personnes/);
+});
+
+test('temps total (marinade comprise) : jusqu à 72 h, sinon ignoré', () => {
+  assert.equal(validateRecipeDraft(draft({ totalTimeText: '1440' })).totalTimeMinutes, 1440);
+  assert.equal(validateRecipeDraft(draft({ totalTimeText: '5000' })).totalTimeMinutes, null);
 });

@@ -23,6 +23,8 @@ const PantryEntry = z.object({
 const RecipeEntry = z.object({
   title: z.string().max(500),
   prep_time_minutes: z.number().nullable().optional(),
+  total_time_minutes: z.number().nullable().optional(),
+  servings: z.number().optional(),
   ingredients: z
     .array(z.object({ name: z.string().max(500), quantity_used: z.number(), unit: z.string().max(20) }))
     .max(100),

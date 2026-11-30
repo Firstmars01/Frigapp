@@ -83,6 +83,17 @@ export function formatDateFr(iso: string | null): string {
 }
 
 /**
+ * Formate un horodatage complet (ex : date de création) en "JJ/MM/AAAA", heure locale.
+ * @param timestamp horodatage ISO 8601
+ * @returns date lisible, ou chaîne vide si illisible
+ */
+export function formatShortDate(timestamp: string): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+/**
  * Horodatage courant complet.
  * @returns chaîne ISO 8601
  */

@@ -12,7 +12,7 @@ import { Section } from '@/components/common/Section';
 import { SwitchRow } from '@/components/common/SwitchRow';
 import { SoundSlotRow } from '@/components/settings/SoundSlotRow';
 
-const NONE_CONFIGURED: Record<SoundSlot, boolean> = { recipeStart: false, recipeCooked: false, productAdded: false };
+const NONE_CONFIGURED: Record<SoundSlot, boolean> = { recipeStart: false, recipeCooked: false, productAdded: false, itemDeleted: false };
 
 /**
  * Section sons.

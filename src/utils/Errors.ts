@@ -47,3 +47,12 @@ export function toUserMessage(error: unknown, fallback: string): string {
   if (__DEV__) console.warn(error);
   return fallback;
 }
+
+/**
+ * Journalise une erreur non bloquante, en mode développement uniquement (rien en production).
+ * @param context description de l'opération
+ * @param error erreur
+ */
+export function logDevError(context: string, error: unknown): void {
+  if (__DEV__) console.warn(context, error);
+}

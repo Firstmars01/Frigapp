@@ -8,7 +8,7 @@ import { LIMITS } from '@/constants/Config';
 import type { DetectedItem } from '@/types/Pantry';
 import type { GeneratedRecipe, RecipeIngredient } from '@/types/Recipe';
 import { isCategory, parseQuantity, sanitizeText } from '@/utils/Sanitize';
-import { normalizeUnit } from '@/utils/UnitConversion';
+import { normalizeRecipeUnit, normalizeUnit } from '@/utils/UnitConversion';
 import { GeminiError } from '@/services/gemini/GeminiClient';
 
 const DetectedItemsSchema = z.array(
@@ -19,6 +19,7 @@ const RecipesSchema = z.array(
   z.object({
     title: z.string(),
     prep_time_minutes: z.number(),
+    total_time_minutes: z.number().optional(),
     urgency_score: z.number(),
     ingredients_used: z.array(
       z.object({
@@ -69,9 +70,10 @@ export function toDetectedItems(raw: unknown): DetectedItem[] {
  * Valide les recettes et écarte celles qui utilisent un ingrédient absent de l'inventaire.
  * @param raw JSON renvoyé par l'IA
  * @param availableIds identifiants réellement envoyés à l'IA
+ * @param servings nombre de personnes demandé
  * @returns recettes fiables
  */
-export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>): GeneratedRecipe[] {
+export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>, servings: number): GeneratedRecipe[] {
   const parsed = RecipesSchema.safeParse(raw);
   if (!parsed.success) throw new GeminiError('bad_response', "Réponse de l'IA inattendue. Réessaie.");
 
@@ -81,11 +83,15 @@ export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>): Gen
         itemId: typeof entry.item_id === 'number' && availableIds.has(entry.item_id) ? entry.item_id : null,
         name: sanitizeText(entry.name, LIMITS.nameMax),
         quantityUsed: parseQuantity(entry.quantity_used) ?? 0,
-        unit: sanitizeText(entry.unit, 20),
+        // Unité ramenée à une écriture connue (c. à s., g...) pour la déduction du stock
+        unit: normalizeRecipeUnit(entry.unit) ?? sanitizeText(entry.unit, 20),
       }));
+      const prepTimeMinutes = clampInt(recipe.prep_time_minutes, 1, LIMITS.prepTimeMaxMinutes);
       return {
         title: sanitizeText(recipe.title, LIMITS.recipeTitleMax),
-        prepTimeMinutes: clampInt(recipe.prep_time_minutes, 1, 600),
+        servings,
+        prepTimeMinutes,
+        totalTimeMinutes: clampInt(recipe.total_time_minutes ?? prepTimeMinutes, prepTimeMinutes, LIMITS.totalTimeMaxMinutes),
         urgencyScore: clampInt(recipe.urgency_score, 0, 100),
         ingredientsUsed: ingredients,
         steps: recipe.steps.map((step) => sanitizeText(step, LIMITS.stepMax)).filter(Boolean).slice(0, 30),

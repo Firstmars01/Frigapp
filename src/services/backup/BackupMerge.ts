@@ -9,6 +9,7 @@ import * as RecipeRepository from '@/database/RecipeRepository';
 import * as ShoppingRepository from '@/database/ShoppingRepository';
 import type { PantryItemInput } from '@/types/Pantry';
 import { parseIsoDate } from '@/utils/DateUtils';
+import { clampServings } from '@/utils/RecipeScaling';
 import { isCategory, isSafeImageUrl, isValidBarcode, parseQuantity, sanitizeText } from '@/utils/Sanitize';
 import { normalizeUnit } from '@/utils/UnitConversion';
 import type { BackupPantryEntry, BackupRecipeEntry, BackupShoppingEntry } from '@/services/backup/BackupSchema';
@@ -62,22 +63,33 @@ export async function mergePantry(entries: BackupPantryEntry[], summary: ImportS
 }
 
 /**
+ * Garde une durée importée si elle est plausible.
+ * @param value valeur du fichier
+ * @param max durée maximale en minutes
+ * @returns minutes arrondies, ou null
+ */
+function validMinutes(value: number | null | undefined, max: number): number | null {
+  return typeof value === 'number' && value > 0 && value <= max ? Math.round(value) : null;
+}
+
+/**
  * Fusionne les recettes favorites (ajout uniquement si le titre n'existe pas).
  * @param entries entrées importées
  * @param summary compteurs mis à jour
  */
 export async function mergeRecipes(entries: BackupRecipeEntry[], summary: ImportSummary): Promise<void> {
   for (const entry of entries) {
-    const title = sanitizeText(entry.title, 120);
+    const title = sanitizeText(entry.title, LIMITS.recipeTitleMax);
     const steps = entry.steps.map((s) => sanitizeText(s, LIMITS.stepMax)).filter(Boolean);
     if (!title || steps.length === 0 || (await RecipeRepository.existsByTitle(title))) {
       summary.ignored++;
       continue;
     }
-    const prep = entry.prep_time_minutes;
     await RecipeRepository.insert({
       title,
-      prepTimeMinutes: typeof prep === 'number' && prep > 0 && prep <= 600 ? Math.round(prep) : null,
+      servings: clampServings(entry.servings),
+      prepTimeMinutes: validMinutes(entry.prep_time_minutes, LIMITS.prepTimeMaxMinutes),
+      totalTimeMinutes: validMinutes(entry.total_time_minutes, LIMITS.totalTimeMaxMinutes),
       // Les identifiants d'articles d'un autre téléphone ne sont pas réutilisés
       ingredients: entry.ingredients.map((i) => ({
         itemId: null,

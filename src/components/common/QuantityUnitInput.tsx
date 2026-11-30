@@ -3,20 +3,23 @@
  * Rôle : saisie d'une quantité et choix de son unité (recettes, cuisson, courses).
  */
 import { StyleSheet, TextInput, View } from 'react-native';
-import { UNITS, type Unit } from '@/constants/Categories';
+import { UNITS } from '@/constants/Categories';
 import type { Palette } from '@/constants/Colors';
 import { usePalette, useThemedStyles } from '@/hooks/useTheme';
-import { normalizeUnit } from '@/utils/UnitConversion';
+import { normalizeRecipeUnit, RECIPE_UNITS, type RecipeUnit } from '@/utils/UnitConversion';
 import { ChipGroup, toChipOptions } from '@/components/common/ChipGroup';
 
-const UNIT_OPTIONS = toChipOptions(UNITS);
+const INVENTORY_UNIT_OPTIONS = toChipOptions<RecipeUnit>(UNITS);
+const RECIPE_UNIT_OPTIONS = toChipOptions<RecipeUnit>(RECIPE_UNITS);
 
 interface QuantityUnitInputProps {
   quantityText: string;
   unit: string;
   onChangeQuantity: (text: string) => void;
-  onChangeUnit: (unit: Unit) => void;
+  onChangeUnit: (unit: RecipeUnit) => void;
   placeholder?: string;
+  // Vrai dans les recettes : propose aussi les cuillères (c. à c., c. à s.)
+  allowSpoons?: boolean;
 }
 
 /**
@@ -24,7 +27,7 @@ interface QuantityUnitInputProps {
  * @param props valeurs et actions
  * @returns élément
  */
-export function QuantityUnitInput({ quantityText, unit, onChangeQuantity, onChangeUnit, placeholder = 'Qté' }: QuantityUnitInputProps) {
+export function QuantityUnitInput({ quantityText, unit, onChangeQuantity, onChangeUnit, placeholder = 'Qté', allowSpoons = false }: QuantityUnitInputProps) {
   const palette = usePalette();
   const styles = useThemedStyles(createStyles);
   return (
@@ -41,7 +44,7 @@ export function QuantityUnitInput({ quantityText, unit, onChangeQuantity, onChan
         accessibilityLabel="Quantité"
       />
       <View style={styles.units}>
-        <ChipGroup options={UNIT_OPTIONS} selected={normalizeUnit(unit)} onSelect={onChangeUnit} scrollable />
+        <ChipGroup options={allowSpoons ? RECIPE_UNIT_OPTIONS : INVENTORY_UNIT_OPTIONS} selected={normalizeRecipeUnit(unit)} onSelect={onChangeUnit} scrollable />
       </View>
     </View>
   );

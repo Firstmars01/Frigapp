@@ -56,12 +56,12 @@ test('deux lignes sur le même produit s additionnent', () => {
 
 test('quantité vide ou nulle : ligne ignorée', () => {
   const result = computeDeductions([line(1, '', 'g'), line(1, '0', 'g'), line(null, '', 'g')], [FLOUR]);
-  assert.deepEqual(result, { updates: [], unlinked: [], incompatible: [], invalid: [] });
+  assert.deepEqual(result, { updates: [], unlinked: [], incompatible: [], invalid: [], emptied: [] });
 });
 
 test('les articles permanents ne sont jamais déduits', () => {
   const result = computeDeductions([line(3, '1', 'pincée')], [SALT]);
-  assert.deepEqual(result, { updates: [], unlinked: [], incompatible: [], invalid: [] });
+  assert.deepEqual(result, { updates: [], unlinked: [], incompatible: [], invalid: [], emptied: [] });
 });
 
 test('buildCookLines relie chaque ingrédient et garde ses doses', () => {
@@ -83,4 +83,28 @@ test('quantité illisible : signalée, pas ignorée en silence', () => {
   const result = computeDeductions([line(1, '2..5', 'g')], [FLOUR]);
   assert.deepEqual(result.updates, []);
   assert.deepEqual(result.invalid, ['ingrédient 1']);
+});
+
+test('petit reste (moins de 25 % de la dose) : tout est retiré et signalé', () => {
+  const eggplant = makeItem({ id: 7, name: 'Aubergine', quantity: 100, unit: 'g' });
+  const result = computeDeductions([line(7, '80', 'g')], [eggplant]);
+  assert.equal(result.updates[0]?.remaining, 0);
+  assert.deepEqual(result.emptied, ['Aubergine']);
+});
+
+test('reste suffisant : déduction normale', () => {
+  const eggplant = makeItem({ id: 7, name: 'Aubergine', quantity: 500, unit: 'g' });
+  const result = computeDeductions([line(7, '80', 'g')], [eggplant]);
+  assert.equal(result.updates[0]?.remaining, 420);
+  assert.deepEqual(result.emptied, []);
+});
+
+test('produits à l unité : jamais arrondis', () => {
+  const eggs = makeItem({ id: 8, name: 'Œufs', quantity: 3, unit: 'unité' });
+  assert.equal(computeDeductions([line(8, '2', 'unité')], [eggs]).updates[0]?.remaining, 1);
+});
+
+test('épice en grammes déduite à partir de cuillères', () => {
+  const curry = makeItem({ id: 9, name: 'Curry rouge', quantity: 50, unit: 'g', category: 'Épices & Condiments' });
+  assert.equal(computeDeductions([line(9, '2', 'c. à s.')], [curry]).updates[0]?.remaining, 38);
 });

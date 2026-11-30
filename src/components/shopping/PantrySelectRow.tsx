@@ -5,7 +5,6 @@
  */
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Unit } from '@/constants/Categories';
 import type { Palette } from '@/constants/Colors';
 import { usePalette, useThemedStyles } from '@/hooks/useTheme';
 import type { PantryItem } from '@/types/Pantry';
@@ -17,7 +16,7 @@ interface PantrySelectRowProps {
   item: PantryItem;
   selection: ShoppingSelection | null;
   onToggle: () => void;
-  onChange: (patch: { quantityText?: string; unit?: Unit }) => void;
+  onChange: (patch: { quantityText?: string; unit?: string }) => void;
 }
 
 /**

@@ -11,14 +11,21 @@ import type { RecipeIngredient } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { showCookSummary } from '@/components/recipes/CookSummary';
 
-interface AdjustRequest {
+/** Recette à cuisiner : titre (pour l'annulation) et ingrédients aux doses voulues. */
+export interface CookTarget {
+  title: string;
   ingredients: RecipeIngredient[];
+}
+
+interface AdjustRequest {
+  target: CookTarget;
   onDone?: () => void;
 }
 
 /** Propriétés à passer à CookAdjustModal. */
 export interface AdjustModalProps {
   visible: boolean;
+  title: string;
   ingredients: RecipeIngredient[];
   onClose: () => void;
   onCooked: (result: CookingService.CookResult) => void;
@@ -35,10 +42,10 @@ export function useCooking() {
 
   /**
    * Mode rapide : confirmation puis déduction des doses de la recette.
-   * @param ingredients ingrédients de la recette
+   * @param target recette à cuisiner
    * @param onDone appelé après une déduction réussie
    */
-  const cookQuick = (ingredients: RecipeIngredient[], onDone?: () => void) => {
+  const cookQuick = (target: CookTarget, onDone?: () => void) => {
     Alert.alert('Mettre à jour le stock ?', 'Les doses de la recette seront déduites de ton inventaire.', [
       { text: 'Annuler', style: 'cancel' },
       {
@@ -46,7 +53,7 @@ export function useCooking() {
         onPress: () => {
           if (inFlight.current) return;
           inFlight.current = true;
-          CookingService.cookIngredients(ingredients)
+          CookingService.cookIngredients(target.ingredients, target.title)
             .then((result) => {
               onDone?.();
               playSound('recipeCooked');
@@ -63,14 +70,15 @@ export function useCooking() {
 
   /**
    * Ouvre la fenêtre d'ajustement.
-   * @param ingredients ingrédients de la recette
+   * @param target recette à cuisiner
    * @param onDone appelé après une déduction réussie
    */
-  const openAdjust = (ingredients: RecipeIngredient[], onDone?: () => void) => setAdjust({ ingredients, onDone });
+  const openAdjust = (target: CookTarget, onDone?: () => void) => setAdjust({ target, onDone });
 
   const adjustModalProps: AdjustModalProps = {
     visible: adjust !== null,
-    ingredients: adjust?.ingredients ?? [],
+    title: adjust?.target.title ?? '',
+    ingredients: adjust?.target.ingredients ?? [],
     onClose: () => setAdjust(null),
     onCooked: (result) => {
       adjust?.onDone?.();

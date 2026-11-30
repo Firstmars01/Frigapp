@@ -131,12 +131,29 @@ export function RecipeFormModal({ visible, title, initial, onClose, onSubmit }: 
         placeholder="Ex : Gratin de courgettes"
       />
       <FormField
-        label="Temps de préparation (minutes)"
+        label="Pour combien de personnes (1 à 12)"
+        value={draft.servingsText}
+        onChangeText={(text) => setDraft((previous) => ({ ...previous, servingsText: text }))}
+        keyboardType="number-pad"
+        maxLength={2}
+        selectTextOnFocus
+        placeholder="2"
+      />
+      <FormField
+        label="Temps actif (minutes)"
         value={draft.prepTimeText}
         onChangeText={(text) => setDraft((previous) => ({ ...previous, prepTimeText: text }))}
         keyboardType="number-pad"
-        maxLength={4}
+        maxLength={3}
         placeholder="Ex : 30"
+      />
+      <FormField
+        label="Temps total, marinade et repos compris (minutes)"
+        value={draft.totalTimeText}
+        onChangeText={(text) => setDraft((previous) => ({ ...previous, totalTimeText: text }))}
+        keyboardType="number-pad"
+        maxLength={4}
+        placeholder="Ex : 1470 pour 24 h 30"
       />
 
       <Text style={styles.heading}>Ingrédients</Text>
