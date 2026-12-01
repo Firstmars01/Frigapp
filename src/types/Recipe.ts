@@ -78,13 +78,28 @@ export interface RecipeRequest {
   wish: string;
   servings: number;
   theme: RecipeTheme | null;
-  // Produits de l'inventaire à utiliser obligatoirement (3 maximum)
-  mustUseIds: number[];
+  // Produits imposés avec leur quantité (5 maximum), prioritaires sur les autres filtres
+  mustUse: MustUseSelection[];
   difficulty: RecipeDifficulty;
+}
+
+/** Produit imposé tel que saisi dans les filtres (quantité vide = libre). */
+export interface MustUseSelection {
+  itemId: number;
+  quantityText: string;
+}
+
+/** Produit imposé validé, envoyé à l'IA (quantité null = libre, unité du produit). */
+export interface ResolvedMustUse {
+  itemId: number;
+  name: string;
+  quantity: number | null;
+  unit: string;
 }
 
 /** Contexte ajouté au message envoyé à l'IA. */
 export interface RecipePromptContext {
   utensils: Utensil[];
   avoidTitles: string[];
+  mustUse: ResolvedMustUse[];
 }

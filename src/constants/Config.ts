@@ -32,7 +32,7 @@ export const LIMITS = {
   servingsDefault: 2,
   historyMax: 200,
   avoidTitlesMax: 150,
-  mustUseMax: 3,
+  mustUseMax: 5,
   quantityMax: 100_000,
   maxDetectedItems: 60,
   maxItemsForAi: 300,

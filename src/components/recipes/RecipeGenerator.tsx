@@ -28,7 +28,7 @@ const DEFAULT_REQUEST: RecipeRequest = {
   wish: '',
   servings: LIMITS.servingsDefault,
   theme: null,
-  mustUseIds: [],
+  mustUse: [],
   difficulty: 'simple',
 };
 

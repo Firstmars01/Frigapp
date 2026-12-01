@@ -10,7 +10,7 @@ import * as RecipeHistoryRepository from '@/database/RecipeHistoryRepository';
 import * as RecipeRepository from '@/database/RecipeRepository';
 import type { GeneratedRecipe, RecipeDraft, RecipeRequest, SavedRecipeInput } from '@/types/Recipe';
 import { logDevError, UserFacingError, ValidationError } from '@/utils/Errors';
-import { isUsableForRecipes } from '@/utils/RecipeAvailability';
+import { isUsableForRecipes, resolveMustUse, respectsMustUse } from '@/utils/RecipeAvailability';
 import { removeKnownTitles } from '@/utils/RecipeDedup';
 import { clampServings } from '@/utils/RecipeScaling';
 import { sanitizeText } from '@/utils/Sanitize';
@@ -29,7 +29,6 @@ function cleanRequest(request: RecipeRequest): RecipeRequest {
     wish: sanitizeText(request.wish, LIMITS.wishMax),
     servings: clampServings(request.servings),
     theme: request.theme && (RECIPE_THEMES as readonly string[]).includes(request.theme) ? request.theme : null,
-    mustUseIds: request.mustUseIds.filter((id) => Number.isInteger(id) && id > 0).slice(0, LIMITS.mustUseMax),
     difficulty: request.difficulty === 'elaborate' ? 'elaborate' : 'simple',
   };
 }
@@ -45,6 +44,11 @@ export async function generateFromStock(request: RecipeRequest): Promise<Generat
   if (!usable.some((item) => !item.isPermanent)) {
     throw new UserFacingError("Ajoute d'abord des produits non périmés à ton inventaire.");
   }
+  // Validés avant l'appel à l'IA : une quantité impossible est signalée sans consommer d'appel
+  const mustUse = resolveMustUse(request.mustUse, usable);
+  const mustUseIds = new Set(mustUse.map((entry) => entry.itemId));
+  // Les produits imposés sont toujours envoyés, même avec un très grand inventaire
+  const sent = [...usable.filter((item) => mustUseIds.has(item.id)), ...usable.filter((item) => !mustUseIds.has(item.id))];
   const [utensils, historyTitles, saved] = await Promise.all([
     RecipePreferencesService.getUtensils(),
     RecipeHistoryRepository.findRecentTitles(LIMITS.historyMax),
@@ -52,21 +56,27 @@ export async function generateFromStock(request: RecipeRequest): Promise<Generat
   ]);
   // Historique récent d'abord : c'est lui que l'IA risque le plus de reproposer
   const knownTitles = [...historyTitles, ...saved.map((recipe) => recipe.title)];
-  const recipes = await GeminiService.generateRecipes(usable.slice(0, LIMITS.maxItemsForAi), cleanRequest(request), {
+  const recipes = await GeminiService.generateRecipes(sent.slice(0, LIMITS.maxItemsForAi), cleanRequest(request), {
     utensils,
     avoidTitles: knownTitles.slice(0, LIMITS.avoidTitlesMax),
+    mustUse,
   });
   const fresh = removeKnownTitles(recipes, knownTitles);
   if (fresh.length === 0) {
     throw new UserFacingError("L'IA n'a proposé que des recettes déjà vues. Relance, ou change de thème ou d'envie.");
   }
+  // Priorité absolue : une recette qui oublie un produit imposé est écartée
+  const respected = fresh.filter((recipe) => respectsMustUse(recipe.ingredientsUsed, mustUse));
+  if (respected.length === 0) {
+    throw new UserFacingError("L'IA n'a pas utilisé tous les produits imposés. Relance la génération.");
+  }
   try {
-    await RecipeHistoryRepository.insertMany(fresh);
+    await RecipeHistoryRepository.insertMany(respected);
   } catch (error) {
     // Les recettes restent affichées même si l'historique n'a pas pu être enregistré
     logDevError('Historique non enregistré', error);
   }
-  return request.antiWaste ? [...fresh].sort((a, b) => b.urgencyScore - a.urgencyScore) : fresh;
+  return request.antiWaste ? [...respected].sort((a, b) => b.urgencyScore - a.urgencyScore) : respected;
 }
 
 /**

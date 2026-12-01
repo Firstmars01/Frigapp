@@ -1,6 +1,7 @@
 /**
  * Fichier : RecipeFilters.tsx
- * Rôle : filtres de génération : anti-gaspi, nombre de personnes, thème, produits imposés,
+ * Rôle : filtres de génération : produits imposés avec quantité (prioritaires), anti-gaspi,
+ * nombre de personnes, thème,
  * temps (jusqu'aux recettes longues avec marinade), difficulté, envie libre.
  */
 import { StyleSheet, Text, View } from 'react-native';
@@ -49,6 +50,8 @@ export function RecipeFilters({ request, loading, onChange, onGenerate }: Recipe
 
   return (
     <View style={styles.container}>
+      <Text style={styles.label}>Produits imposés et quantités (prioritaires, 5 maximum)</Text>
+      <MustUsePicker selections={request.mustUse} onChange={(mustUse) => update({ mustUse })} />
       <AppButton
         label={request.antiWaste ? 'Mode Anti-Gaspi : activé' : 'Mode Anti-Gaspi : désactivé'}
         icon="leaf-outline"
@@ -63,8 +66,6 @@ export function RecipeFilters({ request, loading, onChange, onGenerate }: Recipe
         onSelect={(theme) => update({ theme: theme === 'aucun' ? null : theme })}
         scrollable
       />
-      <Text style={styles.label}>Produits à utiliser absolument (3 maximum)</Text>
-      <MustUsePicker selectedIds={request.mustUseIds} onChange={(mustUseIds) => update({ mustUseIds })} />
       <Text style={styles.label}>Temps</Text>
       <ChipGroup options={TIME_CHOICES} selected={request.maxPrepMinutes} onSelect={(maxPrepMinutes) => update({ maxPrepMinutes })} />
       <Text style={styles.label}>Difficulté</Text>

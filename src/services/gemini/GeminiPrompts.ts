@@ -7,7 +7,7 @@ import { CATEGORIES, UNITS } from '@/constants/Categories';
 import type { PantryItem } from '@/types/Pantry';
 import { LIMITS } from '@/constants/Config';
 import { LONG_RECIPE, RECIPE_THEME_LABELS, UTENSIL_LABELS } from '@/constants/RecipeOptions';
-import type { RecipePromptContext, RecipeRequest } from '@/types/Recipe';
+import type { RecipePromptContext, RecipeRequest, ResolvedMustUse } from '@/types/Recipe';
 import { daysUntil } from '@/utils/DateUtils';
 import { sanitizeText } from '@/utils/Sanitize';
 
@@ -91,6 +91,21 @@ function timeRule(maxPrepMinutes: number): string {
 }
 
 /**
+ * Consigne des produits imposés, prioritaire sur tous les autres filtres sauf les ustensiles.
+ * @param mustUse produits imposés validés
+ * @returns phrase
+ */
+function mustUseRule(mustUse: ResolvedMustUse[]): string {
+  const products = mustUse.map((entry) => ({ id: entry.itemId, nom: entry.name, quantite: entry.quantity, unite: entry.unit }));
+  return [
+    `PRIORITÉ ABSOLUE : chaque recette DOIT utiliser tous ces produits, avec exactement ces quantités (quantite null = quantité libre) : ${JSON.stringify(products)}.`,
+    'Cette règle passe avant le thème, le temps, la difficulté, l\'anti-gaspi, la priorité des zones et le nombre de personnes :',
+    'si la quantité est trop grande pour le nombre de personnes, garde-la et indique dans les étapes les portions en plus ou les restes à conserver.',
+    'Seuls les ustensiles disponibles restent obligatoires.',
+  ].join(' ');
+}
+
+/**
  * Construit le message utilisateur pour la génération de recettes.
  * @param items articles disponibles (déjà filtrés)
  * @param request filtres choisis
@@ -107,10 +122,9 @@ export function buildRecipesPrompt(items: PantryItem[], request: RecipeRequest, 
     permanent: item.isPermanent,
     jours_avant_peremption: item.isPermanent ? null : daysUntil(item.expiryDate),
   }));
-  const knownIds = new Set(items.map((item) => item.id));
-  const mustUse = request.mustUseIds.filter((id) => knownIds.has(id)).slice(0, LIMITS.mustUseMax);
 
   const lines = [`Inventaire disponible (JSON) : ${JSON.stringify(inventory)}`];
+  if (context.mustUse.length > 0) lines.push(mustUseRule(context.mustUse));
   lines.push(`Recettes pour ${request.servings} personnes.`);
   lines.push(
     request.antiWaste
@@ -125,7 +139,6 @@ export function buildRecipesPrompt(items: PantryItem[], request: RecipeRequest, 
       : 'Recettes simples : peu d\'étapes, techniques faciles.',
   );
   if (request.theme) lines.push(`Thème imposé : ${RECIPE_THEME_LABELS[request.theme]}.`);
-  if (mustUse.length > 0) lines.push(`Chaque recette DOIT utiliser les produits d'id ${JSON.stringify(mustUse)}.`);
   if (context.utensils.length > 0) {
     const names = context.utensils.map((utensil) => UTENSIL_LABELS[utensil]).join(', ');
     lines.push(`Ustensiles disponibles UNIQUEMENT : ${names}. N'utilise aucun autre appareil ni ustensile de cuisson.`);
