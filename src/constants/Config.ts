@@ -27,6 +27,8 @@ export const LIMITS = {
   recipeMaxSteps: 40,
   prepTimeMaxMinutes: 600,
   totalTimeMaxMinutes: 4320,
+  marinadeMaxMinutes: 2880,
+  cookingMaxMinutes: 1440,
   servingsMin: 1,
   servingsMax: 12,
   servingsDefault: 2,

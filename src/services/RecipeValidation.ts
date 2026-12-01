@@ -78,6 +78,8 @@ export function validateRecipeDraft(draft: RecipeDraft): SavedRecipeInput {
     title,
     servings: parseServings(draft.servingsText),
     prepTimeMinutes: parseMinutes(draft.prepTimeText, LIMITS.prepTimeMaxMinutes),
+    marinadeMinutes: parseMinutes(draft.marinadeText, LIMITS.marinadeMaxMinutes),
+    cookingMinutes: parseMinutes(draft.cookingText, LIMITS.cookingMaxMinutes),
     totalTimeMinutes: parseMinutes(draft.totalTimeText, LIMITS.totalTimeMaxMinutes),
     ingredients,
     steps,

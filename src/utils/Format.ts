@@ -37,16 +37,41 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`;
 }
 
+/** Temps d'une recette, en minutes (null = inconnu). */
+export interface RecipeTimes {
+  prep: number | null;
+  marinade: number | null;
+  cooking: number | null;
+  total: number | null;
+}
+
 /**
- * Formate les temps d'une recette : temps actif, et temps total s'il est plus long (marinade, repos).
- * @param prepMinutes temps actif
- * @param totalMinutes temps total
- * @returns texte, ex : "20 min actif, 24 h 20 au total", ou "" si inconnu
+ * Extrait les temps d'une recette (générée, enregistrée ou cuisinée).
+ * @param recipe recette
+ * @returns temps
  */
-export function formatRecipeTimes(prepMinutes: number | null, totalMinutes: number | null): string {
-  if (!prepMinutes) return totalMinutes ? `${formatDuration(totalMinutes)} au total` : '';
-  if (!totalMinutes || totalMinutes <= prepMinutes) return formatDuration(prepMinutes);
-  return `${formatDuration(prepMinutes)} actif, ${formatDuration(totalMinutes)} au total`;
+export function timesOf(recipe: {
+  prepTimeMinutes: number | null;
+  marinadeMinutes: number | null;
+  cookingMinutes: number | null;
+  totalTimeMinutes: number | null;
+}): RecipeTimes {
+  return { prep: recipe.prepTimeMinutes, marinade: recipe.marinadeMinutes, cooking: recipe.cookingMinutes, total: recipe.totalTimeMinutes };
+}
+
+/**
+ * Détaille les temps d'une recette (les parties nulles ou absentes sont omises).
+ * @param times temps actif, marinade, cuisson et total
+ * @returns texte, ex : "Actif 30 min, marinade 12 h, cuisson 4 h, total 16 h 30"
+ */
+export function formatRecipeTimeline(times: RecipeTimes): string {
+  const parts: string[] = [];
+  if (times.prep) parts.push(`Actif ${formatDuration(times.prep)}`);
+  if (times.marinade) parts.push(`marinade ${formatDuration(times.marinade)}`);
+  if (times.cooking) parts.push(`cuisson ${formatDuration(times.cooking)}`);
+  if (times.total && times.total > (times.prep ?? 0)) parts.push(`total ${formatDuration(times.total)}`);
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

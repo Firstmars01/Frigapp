@@ -25,6 +25,8 @@ import { RecipeFilters } from '@/components/recipes/RecipeFilters';
 const DEFAULT_REQUEST: RecipeRequest = {
   antiWaste: true,
   maxPrepMinutes: 0,
+  longMarinade: false,
+  longCooking: false,
   wish: '',
   servings: LIMITS.servingsDefault,
   theme: null,
@@ -133,8 +135,8 @@ export function RecipeGenerator() {
           recipe={recipe}
           cooked={cooked.has(index)}
           saved={saved.has(index)}
-          onQuickCook={() => cookQuick({ title: recipe.title, ingredients: recipe.ingredientsUsed }, markCooked(index))}
-          onAdjustCook={() => openAdjust({ title: recipe.title, ingredients: recipe.ingredientsUsed }, markCooked(index))}
+          onQuickCook={() => cookQuick(RecipeService.toCookedRecipe(recipe), markCooked(index))}
+          onAdjustCook={() => openAdjust(RecipeService.toCookedRecipe(recipe), markCooked(index))}
           onSave={() => void save(index)}
         />
       ))}

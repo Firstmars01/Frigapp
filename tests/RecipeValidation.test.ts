@@ -17,6 +17,8 @@ function draft(overrides: Partial<RecipeDraft> = {}): RecipeDraft {
     title: 'Crêpes',
     prepTimeText: '20',
     totalTimeText: '',
+    marinadeText: '',
+    cookingText: '',
     servingsText: '4',
     ingredients: [{ name: 'Farine', quantityText: '250', unit: 'g', itemId: 4 }],
     steps: ['Mélanger.'],
@@ -29,6 +31,8 @@ test('une recette valide est acceptée telle quelle', () => {
     title: 'Crêpes',
     prepTimeMinutes: 20,
     totalTimeMinutes: null,
+    marinadeMinutes: null,
+    cookingMinutes: null,
     servings: 4,
     ingredients: [{ name: 'Farine', quantityUsed: 250, unit: 'g', itemId: 4 }],
     steps: ['Mélanger.'],
@@ -98,6 +102,8 @@ test('modifier une recette sans rien changer la conserve à l identique', async 
     title: 'Pâtes',
     prepTimeMinutes: 15,
     totalTimeMinutes: 1460,
+    marinadeMinutes: 720,
+    cookingMinutes: 240,
     servings: 3,
     ingredients: [{ name: 'Pâtes', quantityUsed: 0.25, unit: 'kg', itemId: 3 }, { name: 'Sel', quantityUsed: 0, unit: 'pincée', itemId: null }],
     steps: ['Cuire.'],
@@ -117,4 +123,11 @@ test('nombre de personnes : vide = 2, de 1 à 12, sinon refusé', () => {
 test('temps total (marinade comprise) : jusqu à 72 h, sinon ignoré', () => {
   assert.equal(validateRecipeDraft(draft({ totalTimeText: '1440' })).totalTimeMinutes, 1440);
   assert.equal(validateRecipeDraft(draft({ totalTimeText: '5000' })).totalTimeMinutes, null);
+});
+
+test('marinade (48 h max) et cuisson (24 h max) : lues séparément', () => {
+  const result = validateRecipeDraft(draft({ marinadeText: '720', cookingText: '240' }));
+  assert.equal(result.marinadeMinutes, 720);
+  assert.equal(result.cookingMinutes, 240);
+  assert.equal(validateRecipeDraft(draft({ marinadeText: '3000' })).marinadeMinutes, null);
 });

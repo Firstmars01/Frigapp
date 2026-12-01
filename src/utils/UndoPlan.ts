@@ -17,12 +17,24 @@ export interface LastCook {
   title: string;
   cookedAt: string;
   restores: { itemId: number; amount: number }[];
+  // Entrée d'historique touchée par la cuisson : créée (à supprimer) ou date précédente à remettre
+  history?: HistoryChange;
+}
+
+/** Changement apporté à l'historique par une cuisson. */
+export interface HistoryChange {
+  id: number;
+  created: boolean;
+  previousDate: string | null;
 }
 
 const LastCookSchema = z.object({
   title: z.string().max(200),
   cookedAt: z.string().max(40),
   restores: z.array(z.object({ itemId: z.number().int().positive(), amount: z.number().positive() })).max(200),
+  history: z
+    .object({ id: z.number().int().positive(), created: z.boolean(), previousDate: z.string().max(40).nullable() })
+    .optional(),
 });
 
 /**
@@ -30,13 +42,14 @@ const LastCookSchema = z.object({
  * @param title titre de la recette
  * @param updates nouvelles quantités appliquées
  * @param now date de la cuisson
+ * @param history entrée d'historique créée ou mise à jour (facultatif)
  * @returns cuisson à mémoriser
  */
-export function buildLastCook(title: string, updates: StockUpdate[], now: Date): LastCook {
+export function buildLastCook(title: string, updates: StockUpdate[], now: Date, history?: HistoryChange): LastCook {
   const restores = updates
     .map(({ item, remaining }) => ({ itemId: item.id, amount: roundQuantity(item.quantity - remaining) }))
     .filter((restore) => restore.amount > 0);
-  return { title, cookedAt: now.toISOString(), restores };
+  return history ? { title, cookedAt: now.toISOString(), restores, history } : { title, cookedAt: now.toISOString(), restores };
 }
 
 /**

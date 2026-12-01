@@ -10,7 +10,7 @@ import type { GeneratedRecipe } from '@/types/Recipe';
 import { AppButton } from '@/components/common/AppButton';
 import { CookActions } from '@/components/recipes/CookActions';
 import { RecipeDetails } from '@/components/recipes/RecipeDetails';
-import { formatRecipeTimes } from '@/utils/Format';
+import { formatRecipeTimeline, timesOf } from '@/utils/Format';
 
 interface RecipeCardProps {
   recipe: GeneratedRecipe;
@@ -35,7 +35,7 @@ export function RecipeCard({ recipe, cooked, saved, onQuickCook, onAdjustCook, o
       <View style={styles.metaRow}>
         <Ionicons name="time-outline" size={16} color={palette.textMuted} />
         <Text style={styles.meta}>
-          {recipe.servings} pers. - {formatRecipeTimes(recipe.prepTimeMinutes, recipe.totalTimeMinutes)}
+          {recipe.servings} pers. - {formatRecipeTimeline(timesOf(recipe))}
         </Text>
         <Ionicons name="leaf-outline" size={16} color={palette.textMuted} />
         <Text style={styles.meta}>Anti-gaspi : {recipe.urgencyScore}/100</Text>

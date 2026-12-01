@@ -7,15 +7,12 @@ import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as CookingService from '@/services/CookingService';
 import { playSound } from '@/services/SoundService';
-import type { RecipeIngredient } from '@/types/Recipe';
+import type { CookedRecipe } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { showCookSummary } from '@/components/recipes/CookSummary';
 
-/** Recette à cuisiner : titre (pour l'annulation) et ingrédients aux doses voulues. */
-export interface CookTarget {
-  title: string;
-  ingredients: RecipeIngredient[];
-}
+/** Recette à cuisiner, avec les doses et le nombre de personnes voulus (entre dans l'historique). */
+export type CookTarget = CookedRecipe;
 
 interface AdjustRequest {
   target: CookTarget;
@@ -25,8 +22,7 @@ interface AdjustRequest {
 /** Propriétés à passer à CookAdjustModal. */
 export interface AdjustModalProps {
   visible: boolean;
-  title: string;
-  ingredients: RecipeIngredient[];
+  recipe: CookedRecipe | null;
   onClose: () => void;
   onCooked: (result: CookingService.CookResult) => void;
 }
@@ -53,7 +49,7 @@ export function useCooking() {
         onPress: () => {
           if (inFlight.current) return;
           inFlight.current = true;
-          CookingService.cookIngredients(target.ingredients, target.title)
+          CookingService.cookRecipe(target)
             .then((result) => {
               onDone?.();
               playSound('recipeCooked');
@@ -77,8 +73,7 @@ export function useCooking() {
 
   const adjustModalProps: AdjustModalProps = {
     visible: adjust !== null,
-    title: adjust?.target.title ?? '',
-    ingredients: adjust?.target.ingredients ?? [],
+    recipe: adjust?.target ?? null,
     onClose: () => setAdjust(null),
     onCooked: (result) => {
       adjust?.onDone?.();

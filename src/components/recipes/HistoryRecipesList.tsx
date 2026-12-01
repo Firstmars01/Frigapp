@@ -1,7 +1,7 @@
 /**
  * Fichier : HistoryRecipesList.tsx
- * Rôle : sous-onglet "Historique" : toutes les recettes déjà générées par l'IA (200 dernières),
- * distinctes de "Mes recettes" : détail, Sauvegarder, Cuisiné (rapide / ajuster), Supprimer.
+ * Rôle : sous-onglet "Historique" : les recettes réellement cuisinées (200 dernières, dernière
+ * cuisson d'abord), distinctes de "Mes recettes" : détail, Sauvegarder, Cuisiné, Supprimer.
  */
 import { useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,7 +16,7 @@ import { playSound } from '@/services/SoundService';
 import type { HistoryRecipe } from '@/types/Recipe';
 import { formatShortDate } from '@/utils/DateUtils';
 import { toUserMessage } from '@/utils/Errors';
-import { formatRecipeTimes } from '@/utils/Format';
+import { formatRecipeTimeline, timesOf } from '@/utils/Format';
 import { EmptyState } from '@/components/common/EmptyState';
 import { IconButton } from '@/components/common/IconButton';
 import { CookAdjustModal } from '@/components/recipes/CookAdjustModal';
@@ -45,6 +45,8 @@ export function HistoryRecipesList() {
         title: recipe.title,
         servings: recipe.servings,
         prepTimeMinutes: recipe.prepTimeMinutes,
+        marinadeMinutes: recipe.marinadeMinutes,
+        cookingMinutes: recipe.cookingMinutes,
         totalTimeMinutes: recipe.totalTimeMinutes,
         ingredients: recipe.ingredients,
         steps: recipe.steps,
@@ -65,7 +67,7 @@ export function HistoryRecipesList() {
    * @param recipe recette
    */
   const confirmDelete = (recipe: HistoryRecipe) => {
-    Alert.alert("Retirer de l'historique ?", `${recipe.title}\nElle pourra de nouveau être proposée par l'IA.`, [
+    Alert.alert("Retirer de l'historique ?", `${recipe.title}\nElle pourra de nouveau être proposée par l'IA si elle n'est pas dans Mes recettes.`, [
       { text: 'Annuler', style: 'cancel' },
       {
         text: 'Retirer',
@@ -91,11 +93,11 @@ export function HistoryRecipesList() {
         keyExtractor={(recipe) => String(recipe.id)}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <EmptyState icon="time-outline" title="Historique vide" message="Les recettes générées par l'IA apparaîtront ici." />
+          <EmptyState icon="time-outline" title="Historique vide" message="Les recettes que tu cuisines apparaîtront ici." />
         }
         renderItem={({ item: recipe }) => {
           const expanded = expandedId === recipe.id;
-          const meta = [formatShortDate(recipe.createdAt), `${recipe.servings} pers.`, formatRecipeTimes(recipe.prepTimeMinutes, recipe.totalTimeMinutes)];
+          const meta = [formatShortDate(recipe.createdAt), `${recipe.servings} pers.`, formatRecipeTimeline(timesOf(recipe))];
           return (
             <View style={styles.card}>
               <View style={styles.header}>
@@ -112,10 +114,7 @@ export function HistoryRecipesList() {
               {expanded ? (
                 <ScalableRecipeBody
                   key={`${recipe.id}-${recipe.servings}`}
-                  title={recipe.title}
-                  servings={recipe.servings}
-                  ingredients={recipe.ingredients}
-                  steps={recipe.steps}
+                  recipe={recipe}
                   onQuickCook={(target) => cookQuick(target)}
                   onAdjustCook={(target) => openAdjust(target)}
                 />

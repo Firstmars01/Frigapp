@@ -22,3 +22,14 @@ export function hasSameTitle(existing: TitleEntry[], title: string, excludeId: n
   const wanted = normalizeForSearch(title);
   return existing.some((entry) => entry.id !== excludeId && normalizeForSearch(entry.title) === wanted);
 }
+
+/**
+ * Retrouve la recette qui porte déjà ce titre (sans accents ni majuscules).
+ * @param existing titres enregistrés
+ * @param title titre cherché
+ * @returns identifiant, ou null si aucun
+ */
+export function findSameTitleId(existing: TitleEntry[], title: string): number | null {
+  const wanted = normalizeForSearch(title);
+  return existing.find((entry) => normalizeForSearch(entry.title) === wanted)?.id ?? null;
+}

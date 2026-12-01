@@ -15,7 +15,7 @@ import * as RecipeService from '@/services/RecipeService';
 import { playSound } from '@/services/SoundService';
 import type { RecipeDraft, SavedRecipe } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
-import { formatRecipeTimes } from '@/utils/Format';
+import { formatRecipeTimeline, timesOf } from '@/utils/Format';
 import { draftFromRecipe, emptyRecipeDraft } from '@/utils/RecipeDraft';
 import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -108,7 +108,7 @@ export function MyRecipesList() {
                   <View style={styles.titleTexts}>
                     <Text style={styles.title}>{recipe.title}</Text>
                     <Text style={styles.meta}>
-                      {[`${recipe.servings} pers.`, formatRecipeTimes(recipe.prepTimeMinutes, recipe.totalTimeMinutes)].filter(Boolean).join(' - ')}
+                      {[`${recipe.servings} pers.`, formatRecipeTimeline(timesOf(recipe))].filter(Boolean).join(' - ')}
                     </Text>
                   </View>
                 </Pressable>
@@ -118,10 +118,7 @@ export function MyRecipesList() {
               {expanded ? (
                 <ScalableRecipeBody
                   key={`${recipe.id}-${recipe.servings}`}
-                  title={recipe.title}
-                  servings={recipe.servings}
-                  ingredients={recipe.ingredients}
-                  steps={recipe.steps}
+                  recipe={{ ...recipe, urgencyScore: 0 }}
                   onQuickCook={(target) => cookQuick(target)}
                   onAdjustCook={(target) => openAdjust(target)}
                 />

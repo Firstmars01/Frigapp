@@ -14,6 +14,8 @@ interface RecipeRow {
   title: string;
   servings: number;
   prep_time_minutes: number | null;
+  marinade_minutes: number | null;
+  cooking_minutes: number | null;
   total_time_minutes: number | null;
   ingredients_json: string;
   steps_json: string;
@@ -33,6 +35,8 @@ function mapRow(row: RecipeRow): SavedRecipe {
     title: row.title,
     servings: row.servings,
     prepTimeMinutes: row.prep_time_minutes,
+    marinadeMinutes: row.marinade_minutes,
+    cookingMinutes: row.cooking_minutes,
     totalTimeMinutes: row.total_time_minutes,
     ingredients: parseIngredientsJson(row.ingredients_json),
     steps: parseStepsJson(row.steps_json),
@@ -47,7 +51,7 @@ function mapRow(row: RecipeRow): SavedRecipe {
 export async function findAll(): Promise<SavedRecipe[]> {
   const db = await getDatabase();
   const rows = await db.getAllAsync<RecipeRow>(
-    'SELECT id, title, servings, prep_time_minutes, total_time_minutes, ingredients_json, steps_json, created_at FROM saved_recipes ORDER BY created_at DESC',
+    'SELECT id, title, servings, prep_time_minutes, marinade_minutes, cooking_minutes, total_time_minutes, ingredients_json, steps_json, created_at FROM saved_recipes ORDER BY created_at DESC',
   );
   return rows.map(mapRow);
 }
@@ -73,8 +77,18 @@ export async function existsByTitle(title: string, excludeId: number | null = nu
 export async function insert(input: SavedRecipeInput): Promise<number> {
   const db = await getDatabase();
   const result = await db.runAsync(
-    'INSERT INTO saved_recipes (title, servings, prep_time_minutes, total_time_minutes, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [input.title, input.servings, input.prepTimeMinutes, input.totalTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), nowIso()],
+    'INSERT INTO saved_recipes (title, servings, prep_time_minutes, marinade_minutes, cooking_minutes, total_time_minutes, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      input.title,
+      input.servings,
+      input.prepTimeMinutes,
+      input.marinadeMinutes,
+      input.cookingMinutes,
+      input.totalTimeMinutes,
+      JSON.stringify(input.ingredients),
+      JSON.stringify(input.steps),
+      nowIso(),
+    ],
   );
   return result.lastInsertRowId;
 }
@@ -87,8 +101,18 @@ export async function insert(input: SavedRecipeInput): Promise<number> {
 export async function update(id: number, input: SavedRecipeInput): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
-    'UPDATE saved_recipes SET title = ?, servings = ?, prep_time_minutes = ?, total_time_minutes = ?, ingredients_json = ?, steps_json = ? WHERE id = ?',
-    [input.title, input.servings, input.prepTimeMinutes, input.totalTimeMinutes, JSON.stringify(input.ingredients), JSON.stringify(input.steps), id],
+    'UPDATE saved_recipes SET title = ?, servings = ?, prep_time_minutes = ?, marinade_minutes = ?, cooking_minutes = ?, total_time_minutes = ?, ingredients_json = ?, steps_json = ? WHERE id = ?',
+    [
+      input.title,
+      input.servings,
+      input.prepTimeMinutes,
+      input.marinadeMinutes,
+      input.cookingMinutes,
+      input.totalTimeMinutes,
+      JSON.stringify(input.ingredients),
+      JSON.stringify(input.steps),
+      id,
+    ],
   );
 }
 

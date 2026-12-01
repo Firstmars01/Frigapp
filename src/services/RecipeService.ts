@@ -8,8 +8,8 @@ import { RECIPE_THEMES } from '@/constants/RecipeOptions';
 import * as PantryRepository from '@/database/PantryRepository';
 import * as RecipeHistoryRepository from '@/database/RecipeHistoryRepository';
 import * as RecipeRepository from '@/database/RecipeRepository';
-import type { GeneratedRecipe, RecipeDraft, RecipeRequest, SavedRecipeInput } from '@/types/Recipe';
-import { logDevError, UserFacingError, ValidationError } from '@/utils/Errors';
+import type { CookedRecipe, GeneratedRecipe, RecipeDraft, RecipeRequest, SavedRecipeInput } from '@/types/Recipe';
+import { UserFacingError, ValidationError } from '@/utils/Errors';
 import { isUsableForRecipes, resolveMustUse, respectsMustUse } from '@/utils/RecipeAvailability';
 import { removeKnownTitles } from '@/utils/RecipeDedup';
 import { clampServings } from '@/utils/RecipeScaling';
@@ -34,8 +34,8 @@ function cleanRequest(request: RecipeRequest): RecipeRequest {
 }
 
 /**
- * Génère 3 recettes à partir du stock disponible, sans reproposer une recette déjà vue
- * (historique ou recettes enregistrées), puis les ajoute à l'historique.
+ * Génère 3 recettes à partir du stock disponible, sans reproposer une recette déjà cuisinée
+ * (historique) ni enregistrée. Une recette générée mais jamais cuisinée peut revenir.
  * @param request filtres choisis
  * @returns recettes nouvelles (triées par urgence en mode anti-gaspi)
  */
@@ -54,7 +54,7 @@ export async function generateFromStock(request: RecipeRequest): Promise<Generat
     RecipeHistoryRepository.findRecentTitles(LIMITS.historyMax),
     RecipeRepository.findAll(),
   ]);
-  // Historique récent d'abord : c'est lui que l'IA risque le plus de reproposer
+  // Recettes cuisinées récemment d'abord : ce sont celles que l'IA risque le plus de reproposer
   const knownTitles = [...historyTitles, ...saved.map((recipe) => recipe.title)];
   const recipes = await GeminiService.generateRecipes(sent.slice(0, LIMITS.maxItemsForAi), cleanRequest(request), {
     utensils,
@@ -69,12 +69,6 @@ export async function generateFromStock(request: RecipeRequest): Promise<Generat
   const respected = fresh.filter((recipe) => respectsMustUse(recipe.ingredientsUsed, mustUse));
   if (respected.length === 0) {
     throw new UserFacingError("L'IA n'a pas utilisé tous les produits imposés. Relance la génération.");
-  }
-  try {
-    await RecipeHistoryRepository.insertMany(respected);
-  } catch (error) {
-    // Les recettes restent affichées même si l'historique n'a pas pu être enregistré
-    logDevError('Historique non enregistré', error);
   }
   return request.antiWaste ? [...respected].sort((a, b) => b.urgencyScore - a.urgencyScore) : respected;
 }
@@ -100,10 +94,21 @@ export function toSavedInput(recipe: GeneratedRecipe): SavedRecipeInput {
     title: recipe.title,
     servings: recipe.servings,
     prepTimeMinutes: recipe.prepTimeMinutes,
+    marinadeMinutes: recipe.marinadeMinutes,
+    cookingMinutes: recipe.cookingMinutes,
     totalTimeMinutes: recipe.totalTimeMinutes,
     ingredients: recipe.ingredientsUsed,
     steps: recipe.steps,
   };
+}
+
+/**
+ * Prépare une recette générée pour l'historique de cuisson.
+ * @param recipe recette proposée par l'IA
+ * @returns recette cuisinée
+ */
+export function toCookedRecipe(recipe: GeneratedRecipe): CookedRecipe {
+  return { ...toSavedInput(recipe), urgencyScore: recipe.urgencyScore };
 }
 
 /**

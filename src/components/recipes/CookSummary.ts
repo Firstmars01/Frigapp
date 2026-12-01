@@ -29,7 +29,7 @@ function buildLines(result: CookResult): string[] {
 
 /** Demande confirmation puis annule la dernière cuisson (quantités remises en stock). */
 export function confirmUndoLastCook(): void {
-  Alert.alert('Annuler la dernière cuisson ?', 'Les quantités retirées seront remises dans ton inventaire.', [
+  Alert.alert('Annuler la dernière cuisson ?', "Les quantités retirées seront remises dans ton inventaire et l'historique sera rétabli.", [
     { text: 'Non', style: 'cancel' },
     {
       text: 'Annuler la cuisson',
@@ -59,6 +59,7 @@ export function showCookSummary(result: CookResult): void {
       },
     });
   }
-  if (result.restorable > 0) buttons.push({ text: 'Annuler', style: 'destructive', onPress: confirmUndoLastCook });
+  // Toujours possible : l'annulation retire au moins la recette de l'historique
+  buttons.push({ text: 'Annuler', style: 'destructive', onPress: confirmUndoLastCook });
   Alert.alert('Bon appétit !', buildLines(result).join('\n'), buttons);
 }

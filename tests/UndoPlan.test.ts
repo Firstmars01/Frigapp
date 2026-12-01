@@ -51,3 +51,14 @@ test('délai avant expiration de l annulation', () => {
   assert.equal(msUntilUndoExpires(last, new Date('2026-11-30T23:00:00.000Z')), 13 * 60 * 60 * 1000);
   assert.equal(msUntilUndoExpires(last, new Date('2026-12-02T00:00:00.000Z')), 0);
 });
+
+test('mémorise l entrée d historique pour pouvoir l annuler', () => {
+  const history = { id: 5, created: true, previousDate: null };
+  const last = buildLastCook('Crêpes', [{ item: FLOUR, remaining: 250 }], NOW, history);
+  assert.deepEqual(parseLastCook(JSON.stringify(last), NOW)?.history, history);
+});
+
+test('ancienne dernière cuisson sans historique : toujours lisible', () => {
+  const json = JSON.stringify({ title: 'x', cookedAt: NOW.toISOString(), restores: [{ itemId: 1, amount: 1 }] });
+  assert.equal(parseLastCook(json, NOW)?.history, undefined);
+});

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasSameTitle } from '@/utils/TitleMatching';
+import { findSameTitleId, hasSameTitle } from '@/utils/TitleMatching';
 
 const EXISTING = [
   { id: 1, title: 'Éclair au chocolat' },
@@ -23,4 +23,9 @@ test('un titre différent n est pas un doublon', () => {
 test('la recette en cours de modification est ignorée', () => {
   assert.equal(hasSameTitle(EXISTING, 'éclair au chocolat', 1), false);
   assert.equal(hasSameTitle(EXISTING, 'éclair au chocolat', 2), true);
+});
+
+test('retrouve l identifiant d une recette au même titre', () => {
+  assert.equal(findSameTitleId(EXISTING, 'oeufs MIMOSA'), 2);
+  assert.equal(findSameTitleId(EXISTING, 'Tarte'), null);
 });

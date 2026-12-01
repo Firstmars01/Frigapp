@@ -44,3 +44,17 @@ test('migration 2 : un ancien temps de préparation très long devient le temps 
     { title: 'Rapide', prep: 20, total: null },
   ]);
 });
+
+test('migration 3 : marinade et cuisson ajoutées, ancien historique des générations vidé', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(MIGRATIONS[0] ?? '');
+  db.exec(MIGRATIONS[1] ?? '');
+  db.prepare('INSERT INTO saved_recipes (title, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?)').run('Crêpes', '[]', '[]', 'x');
+  db.prepare('INSERT INTO recipe_history (title, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?)').run('Générée', '[]', '[]', 'x');
+  db.exec(MIGRATIONS[2] ?? '');
+  const recipe = db.prepare('SELECT marinade_minutes AS m, cooking_minutes AS c FROM saved_recipes').get() as Record<string, unknown>;
+  assert.deepEqual({ ...recipe }, { m: null, c: null });
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM recipe_history').get() as { n: number }).n, 0);
+  db.prepare('INSERT INTO recipe_history (title, marinade_minutes, cooking_minutes, ingredients_json, steps_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('Bœuf', 720, 240, '[]', '[]', 'x');
+});

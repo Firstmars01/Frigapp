@@ -148,6 +148,22 @@ export function RecipeFormModal({ visible, title, initial, onClose, onSubmit }: 
         placeholder="Ex : 30"
       />
       <FormField
+        label="Marinade (minutes, facultatif)"
+        value={draft.marinadeText}
+        onChangeText={(text) => setDraft((previous) => ({ ...previous, marinadeText: text }))}
+        keyboardType="number-pad"
+        maxLength={4}
+        placeholder="Ex : 720 pour 12 h"
+      />
+      <FormField
+        label="Cuisson (minutes, facultatif)"
+        value={draft.cookingText}
+        onChangeText={(text) => setDraft((previous) => ({ ...previous, cookingText: text }))}
+        keyboardType="number-pad"
+        maxLength={4}
+        placeholder="Ex : 240 pour 4 h"
+      />
+      <FormField
         label="Temps total, marinade et repos compris (minutes)"
         value={draft.totalTimeText}
         onChangeText={(text) => setDraft((previous) => ({ ...previous, totalTimeText: text }))}

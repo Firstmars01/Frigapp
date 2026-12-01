@@ -2,7 +2,8 @@
  * Fichier : Migrations.ts
  * Rôle : schéma de la base SQLite, une entrée par version (PRAGMA user_version).
  * Ne jamais modifier une migration existante : en ajouter une à la fin.
- * Version 2 : nombre de personnes et temps total des recettes, historique des générations.
+ * Version 2 : nombre de personnes et temps total des recettes, table d'historique.
+ * Version 3 : temps de marinade et de cuisson séparés, historique limité aux recettes cuisinées.
  */
 import { CATEGORIES, UNITS } from '@/constants/Categories';
 
@@ -79,5 +80,13 @@ export const MIGRATIONS: readonly string[] = [
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_history_created ON recipe_history (created_at);
+  `,
+  `
+  ALTER TABLE saved_recipes ADD COLUMN marinade_minutes INTEGER NULL;
+  ALTER TABLE saved_recipes ADD COLUMN cooking_minutes INTEGER NULL;
+  ALTER TABLE recipe_history ADD COLUMN marinade_minutes INTEGER NULL;
+  ALTER TABLE recipe_history ADD COLUMN cooking_minutes INTEGER NULL;
+  -- L'historique ne garde plus que les recettes cuisinées : l'ancien contenait toutes les générations
+  DELETE FROM recipe_history;
   `,
 ];

@@ -10,7 +10,7 @@ import { usePantryItems } from '@/hooks/usePantryItems';
 import { useThemedStyles } from '@/hooks/useTheme';
 import * as CookingService from '@/services/CookingService';
 import type { PantryItem } from '@/types/Pantry';
-import type { RecipeIngredient } from '@/types/Recipe';
+import type { CookedRecipe } from '@/types/Recipe';
 import { buildCookLines, nextLineKey, type CookLine } from '@/utils/CookPlan';
 import { toUserMessage } from '@/utils/Errors';
 import { AppButton } from '@/components/common/AppButton';
@@ -24,18 +24,17 @@ type PickerTarget = { kind: 'line'; key: string } | { kind: 'new' } | null;
 
 interface CookAdjustModalProps {
   visible: boolean;
-  title: string;
-  ingredients: RecipeIngredient[];
+  recipe: CookedRecipe | null;
   onClose: () => void;
   onCooked: (result: CookingService.CookResult) => void;
 }
 
 /**
  * Fenêtre d'ajustement avant déduction.
- * @param props visibilité, titre et ingrédients de la recette, actions
+ * @param props visibilité, recette à cuisiner, actions
  * @returns élément
  */
-export function CookAdjustModal({ visible, title, ingredients, onClose, onCooked }: CookAdjustModalProps) {
+export function CookAdjustModal({ visible, recipe, onClose, onCooked }: CookAdjustModalProps) {
   const styles = useThemedStyles(createStyles);
   const loadedItems = usePantryItems(visible);
   const items = useMemo(() => loadedItems ?? [], [loadedItems]);
@@ -57,11 +56,11 @@ export function CookAdjustModal({ visible, title, ingredients, onClose, onCooked
     }
   }, [visible]);
   useEffect(() => {
-    if (visible && !initialized && loadedItems !== null) {
-      setLines(buildCookLines(ingredients, loadedItems));
+    if (visible && !initialized && loadedItems !== null && recipe) {
+      setLines(buildCookLines(recipe.ingredients, loadedItems));
       setInitialized(true);
     }
-  }, [visible, initialized, loadedItems, ingredients]);
+  }, [visible, initialized, loadedItems, recipe]);
 
   /**
    * Modifie une ligne.
@@ -86,7 +85,7 @@ export function CookAdjustModal({ visible, title, ingredients, onClose, onCooked
 
   /** Déduit le stock avec les lignes ajustées. */
   const submit = async () => {
-    if (!initialized || saving) return;
+    if (!initialized || saving || !recipe) return;
     if (lines.length === 0) {
       setError('Aucun ingrédient à déduire.');
       return;
@@ -94,7 +93,7 @@ export function CookAdjustModal({ visible, title, ingredients, onClose, onCooked
     setSaving(true);
     setError(null);
     try {
-      onCooked(await CookingService.cookLines(lines, title));
+      onCooked(await CookingService.cookLines(lines, recipe));
     } catch (caught) {
       setError(toUserMessage(caught, 'Mise à jour du stock impossible.'));
     } finally {

@@ -18,6 +18,8 @@ export interface GeneratedRecipe {
   title: string;
   servings: number;
   prepTimeMinutes: number;
+  marinadeMinutes: number | null;
+  cookingMinutes: number | null;
   totalTimeMinutes: number;
   urgencyScore: number;
   ingredientsUsed: RecipeIngredient[];
@@ -30,6 +32,8 @@ export interface SavedRecipe {
   title: string;
   servings: number;
   prepTimeMinutes: number | null;
+  marinadeMinutes: number | null;
+  cookingMinutes: number | null;
   totalTimeMinutes: number | null;
   ingredients: RecipeIngredient[];
   steps: string[];
@@ -42,12 +46,17 @@ export interface HistoryRecipe {
   title: string;
   servings: number;
   prepTimeMinutes: number | null;
+  marinadeMinutes: number | null;
+  cookingMinutes: number | null;
   totalTimeMinutes: number | null;
   urgencyScore: number;
   ingredients: RecipeIngredient[];
   steps: string[];
   createdAt: string;
 }
+
+/** Recette cuisinée, telle qu'elle entre dans l'historique (doses réellement cuisinées). */
+export type CookedRecipe = Omit<HistoryRecipe, 'id' | 'createdAt'>;
 
 /** Données d'une recette à enregistrer (validées). */
 export type SavedRecipeInput = Omit<SavedRecipe, 'id' | 'createdAt'>;
@@ -65,6 +74,8 @@ export interface RecipeDraft {
   title: string;
   servingsText: string;
   prepTimeText: string;
+  marinadeText: string;
+  cookingText: string;
   totalTimeText: string;
   ingredients: IngredientDraft[];
   steps: string[];
@@ -73,8 +84,11 @@ export interface RecipeDraft {
 /** Paramètres de génération. */
 export interface RecipeRequest {
   antiWaste: boolean;
-  // Minutes de temps actif maximum ; 0 = peu importe ; -1 = recettes longues (marinade, repos)
+  // Minutes de temps actif maximum ; 0 = peu importe
   maxPrepMinutes: number;
+  // Marinade longue (4 h à 48 h) et cuisson longue (2 h à 8 h), combinables
+  longMarinade: boolean;
+  longCooking: boolean;
   wish: string;
   servings: number;
   theme: RecipeTheme | null;

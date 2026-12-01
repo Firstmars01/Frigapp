@@ -2,18 +2,19 @@
  * Fichier : CookingService.ts
  * Rôle : déduction du stock après avoir cuisiné une recette, en mode rapide (doses de la
  * recette) ou ajusté (doses corrigées par l'utilisateur, sans modifier la recette), et
- * annulation de la dernière cuisson pendant 24 h.
+ * annulation de la dernière cuisson pendant 24 h. Chaque cuisson alimente l'historique.
  */
 import { LIMITS, SETTING_KEYS } from '@/constants/Config';
 import { runInTransaction } from '@/database/Database';
 import * as PantryRepository from '@/database/PantryRepository';
+import * as RecipeHistoryRepository from '@/database/RecipeHistoryRepository';
 import * as SettingsRepository from '@/database/SettingsRepository';
 import type { PantryItem } from '@/types/Pantry';
-import type { RecipeIngredient } from '@/types/Recipe';
+import type { CookedRecipe, RecipeIngredient } from '@/types/Recipe';
 import { buildCookLines, computeDeductions, type CookLine } from '@/utils/CookPlan';
 import { UserFacingError } from '@/utils/Errors';
 import { sanitizeText } from '@/utils/Sanitize';
-import { buildLastCook, computeRestores, parseLastCook, type LastCook } from '@/utils/UndoPlan';
+import { buildLastCook, computeRestores, parseLastCook, type HistoryChange, type LastCook } from '@/utils/UndoPlan';
 import { refreshSilently } from '@/services/NotificationService';
 
 /** Bilan affiché après la déduction. */
@@ -24,7 +25,7 @@ export interface CookResult {
   incompatible: string[];
   invalid: string[];
   emptied: string[];
-  // Nombre de produits que l'annulation remettrait en stock (0 = bouton Annuler masqué)
+  // Nombre de produits que l'annulation remettrait en stock
   restorable: number;
 }
 
@@ -58,13 +59,39 @@ export async function loadCookLines(ingredients: RecipeIngredient[]): Promise<Co
 }
 
 /**
+ * Ajoute la recette cuisinée à l'historique, ou met sa date à jour si elle y est déjà.
+ * @param recipe recette cuisinée
+ * @param cookedAt date de cuisson
+ * @returns changement à annuler
+ */
+async function recordInHistory(recipe: CookedRecipe, cookedAt: string): Promise<HistoryChange> {
+  const existing = await RecipeHistoryRepository.findByTitle(recipe.title);
+  if (existing) {
+    await RecipeHistoryRepository.setDate(existing.id, cookedAt);
+    return { id: existing.id, created: false, previousDate: existing.createdAt };
+  }
+  const id = await RecipeHistoryRepository.insert(recipe, cookedAt);
+  return { id, created: true, previousDate: null };
+}
+
+/**
+ * Annule le changement apporté à l'historique par une cuisson.
+ * @param change entrée créée ou date modifiée
+ */
+async function revertHistory(change: HistoryChange): Promise<void> {
+  if (change.created) await RecipeHistoryRepository.remove(change.id);
+  else if (change.previousDate) await RecipeHistoryRepository.setDate(change.id, change.previousDate);
+}
+
+/**
  * Déduit du stock les quantités des lignes (tout ou rien, en transaction) et mémorise ce qui a
  * été retiré pour pouvoir l'annuler. Les produits épuisés restent en base à 0 ("à racheter").
+ * La recette entre dans l'historique (ou sa date est mise à jour si elle y est déjà).
  * @param lines lignes de cuisson (éventuellement modifiées)
- * @param title titre de la recette (affiché dans le bandeau d'annulation)
+ * @param recipe recette cuisinée (titre, temps, doses réellement cuisinées)
  * @returns bilan
  */
-export async function cookLines(lines: CookLine[], title: string): Promise<CookResult> {
+export async function cookLines(lines: CookLine[], recipe: CookedRecipe): Promise<CookResult> {
   const result: CookResult = { updatedCount: 0, depleted: [], unlinked: [], incompatible: [], invalid: [], emptied: [], restorable: 0 };
   await runInTransaction(async () => {
     // Relecture dans la transaction : le stock a pu changer depuis l'ouverture de la fenêtre
@@ -74,9 +101,12 @@ export async function cookLines(lines: CookLine[], title: string): Promise<CookR
       if (update.remaining === 0 && update.item.quantity > 0) result.depleted.push(update.item);
     }
     result.updatedCount = plan.updates.length;
-    const lastCook = buildLastCook(sanitizeText(title, LIMITS.recipeTitleMax), plan.updates, new Date());
+    const now = new Date();
+    const history = await recordInHistory(recipe, now.toISOString());
+    const lastCook = buildLastCook(sanitizeText(recipe.title, LIMITS.recipeTitleMax), plan.updates, now, history);
     // Toujours remplacée : une cuisson sans retrait ne doit pas permettre d'annuler la précédente
-    await SettingsRepository.setSetting(SETTING_KEYS.lastCook, lastCook.restores.length > 0 ? JSON.stringify(lastCook) : '');
+    // Toujours remplacée : la cuisson touche au moins l'historique, donc elle est annulable
+    await SettingsRepository.setSetting(SETTING_KEYS.lastCook, JSON.stringify(lastCook));
     result.restorable = lastCook.restores.length;
     result.unlinked = plan.unlinked;
     result.incompatible = plan.incompatible;
@@ -90,12 +120,11 @@ export async function cookLines(lines: CookLine[], title: string): Promise<CookR
 
 /**
  * Mode rapide : déduit directement les doses de la recette.
- * @param ingredients ingrédients de la recette
- * @param title titre de la recette
+ * @param recipe recette cuisinée (ses ingrédients sont les doses à déduire)
  * @returns bilan
  */
-export async function cookIngredients(ingredients: RecipeIngredient[], title: string): Promise<CookResult> {
-  return cookLines(await loadCookLines(ingredients), title);
+export async function cookRecipe(recipe: CookedRecipe): Promise<CookResult> {
+  return cookLines(await loadCookLines(recipe.ingredients), recipe);
 }
 
 /**
@@ -120,6 +149,7 @@ export async function undoLastCook(): Promise<number> {
       await PantryRepository.updateQuantity(item.id, quantity);
       restored++;
     }
+    if (lastCook.history) await revertHistory(lastCook.history);
     await SettingsRepository.setSetting(SETTING_KEYS.lastCook, '');
   });
   await refreshSilently();

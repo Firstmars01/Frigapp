@@ -2,7 +2,7 @@
  * Fichier : RecipeFilters.tsx
  * Rôle : filtres de génération : produits imposés avec quantité (prioritaires), anti-gaspi,
  * nombre de personnes, thème,
- * temps (jusqu'aux recettes longues avec marinade), difficulté, envie libre.
+ * temps actif, marinade longue et cuisson longue (combinables), difficulté, envie libre.
  */
 import { StyleSheet, Text, View } from 'react-native';
 import type { Palette } from '@/constants/Colors';
@@ -14,6 +14,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { ChipGroup, type ChipOption } from '@/components/common/ChipGroup';
 import { FormField } from '@/components/common/FormField';
 import { ServingsStepper } from '@/components/common/ServingsStepper';
+import { SwitchRow } from '@/components/common/SwitchRow';
 import { MustUsePicker } from '@/components/recipes/MustUsePicker';
 
 // "aucun" sert seulement à l'affichage : il correspond à un thème vide
@@ -66,8 +67,20 @@ export function RecipeFilters({ request, loading, onChange, onGenerate }: Recipe
         onSelect={(theme) => update({ theme: theme === 'aucun' ? null : theme })}
         scrollable
       />
-      <Text style={styles.label}>Temps</Text>
+      <Text style={styles.label}>Temps actif maximum</Text>
       <ChipGroup options={TIME_CHOICES} selected={request.maxPrepMinutes} onSelect={(maxPrepMinutes) => update({ maxPrepMinutes })} />
+      <SwitchRow
+        label="Marinade longue"
+        description="De 4 h à 48 h avant la cuisson."
+        value={request.longMarinade}
+        onValueChange={(longMarinade) => update({ longMarinade })}
+      />
+      <SwitchRow
+        label="Cuisson longue"
+        description="De 2 h à 8 h : mijoté, four doux, cocotte."
+        value={request.longCooking}
+        onValueChange={(longCooking) => update({ longCooking })}
+      />
       <Text style={styles.label}>Difficulté</Text>
       <ChipGroup options={DIFFICULTY_OPTIONS} selected={request.difficulty} onSelect={(difficulty) => update({ difficulty })} />
       <FormField

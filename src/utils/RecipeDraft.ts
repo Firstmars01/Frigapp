@@ -23,6 +23,8 @@ export function emptyRecipeDraft(): RecipeDraft {
     title: '',
     servingsText: String(LIMITS.servingsDefault),
     prepTimeText: '',
+    marinadeText: '',
+    cookingText: '',
     totalTimeText: '',
     ingredients: [emptyIngredientDraft()],
     steps: [''],
@@ -39,6 +41,8 @@ export function draftFromRecipe(recipe: SavedRecipe): RecipeDraft {
     title: recipe.title,
     servingsText: String(recipe.servings),
     prepTimeText: recipe.prepTimeMinutes ? String(recipe.prepTimeMinutes) : '',
+    marinadeText: recipe.marinadeMinutes ? String(recipe.marinadeMinutes) : '',
+    cookingText: recipe.cookingMinutes ? String(recipe.cookingMinutes) : '',
     totalTimeText: recipe.totalTimeMinutes ? String(recipe.totalTimeMinutes) : '',
     ingredients: recipe.ingredients.map((ingredient) => ({
       name: ingredient.name,

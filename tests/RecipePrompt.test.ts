@@ -15,7 +15,7 @@ const ITEMS = [
   makeItem({ id: 3, name: 'Petits pois', category: 'Congélateur', quantity: 500, unit: 'g' }),
 ];
 const REQUEST: RecipeRequest = {
-  antiWaste: true, maxPrepMinutes: 0, wish: '', servings: 4, theme: null, mustUse: [], difficulty: 'simple',
+  antiWaste: true, maxPrepMinutes: 0, wish: '', servings: 4, theme: null, mustUse: [], difficulty: 'simple', longMarinade: false, longCooking: false,
 };
 const NO_CONTEXT = { utensils: [], avoidTitles: [], mustUse: [] };
 
@@ -34,11 +34,20 @@ test('ustensiles cochés : seuls ceux-là', () => {
   assert.match(buildRecipesPrompt(ITEMS, REQUEST, { ...NO_CONTEXT, utensils: ['four', 'poele'] }), /Ustensiles disponibles UNIQUEMENT : Four, Poêle/);
 });
 
-test('thème, difficulté et recettes longues', () => {
-  const prompt = buildRecipesPrompt(ITEMS, { ...REQUEST, theme: 'viande', difficulty: 'elaborate', maxPrepMinutes: -1 }, NO_CONTEXT);
+test('thème et difficulté', () => {
+  const prompt = buildRecipesPrompt(ITEMS, { ...REQUEST, theme: 'viande', difficulty: 'elaborate', maxPrepMinutes: 30 }, NO_CONTEXT);
   assert.match(prompt, /Thème imposé : Viande/);
   assert.match(prompt, /élaborées/);
-  assert.match(prompt, /24 h/);
+  assert.match(prompt, /Temps actif maximum : 30 minutes/);
+});
+
+test('marinade longue et cuisson longue : deux consignes distinctes et combinables', () => {
+  const none = buildRecipesPrompt(ITEMS, REQUEST, NO_CONTEXT);
+  assert.doesNotMatch(none, /Marinade longue/);
+  assert.doesNotMatch(none, /Cuisson longue/);
+  const both = buildRecipesPrompt(ITEMS, { ...REQUEST, longMarinade: true, longCooking: true }, NO_CONTEXT);
+  assert.match(both, /Marinade longue demandée.*4 h.*48 h/);
+  assert.match(both, /Cuisson longue demandée.*2 h.*8 h/);
 });
 
 test('produits imposés avec quantités : priorité absolue sauf ustensiles', () => {
@@ -69,4 +78,6 @@ test('consignes : noms exacts de l inventaire et cuillères pour les épices', (
   assert.match(RECIPES_SYSTEM_PROMPT, /nom exact/);
   assert.match(RECIPES_SYSTEM_PROMPT, /c\. à c\./);
   assert.match(RECIPES_SYSTEM_PROMPT, /total_time_minutes/);
+  assert.match(RECIPES_SYSTEM_PROMPT, /marinade_minutes/);
+  assert.match(RECIPES_SYSTEM_PROMPT, /cooking_minutes/);
 });

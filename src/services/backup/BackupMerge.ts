@@ -89,6 +89,8 @@ export async function mergeRecipes(entries: BackupRecipeEntry[], summary: Import
       title,
       servings: clampServings(entry.servings),
       prepTimeMinutes: validMinutes(entry.prep_time_minutes, LIMITS.prepTimeMaxMinutes),
+      marinadeMinutes: validMinutes(entry.marinade_minutes, LIMITS.marinadeMaxMinutes),
+      cookingMinutes: validMinutes(entry.cooking_minutes, LIMITS.cookingMaxMinutes),
       totalTimeMinutes: validMinutes(entry.total_time_minutes, LIMITS.totalTimeMaxMinutes),
       // Les identifiants d'articles d'un autre téléphone ne sont pas réutilisés
       ingredients: entry.ingredients.map((i) => ({

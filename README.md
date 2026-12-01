@@ -12,7 +12,7 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 |---|---|
 | **Inventaire** | Recherche par nom (toutes zones, sans tenir compte des accents ni des majuscules), filtres (Tous, Urgents J-3, Frigo, Congélateur, Placard, Épices & Condiments), badges de péremption rouge/orange/vert, boutons + / -, édition, suppression, ajout manuel avec calendrier et option « article permanent » (quantité vide = 1, la fenêtre remonte au-dessus du clavier). Les articles épuisés restent grisés (« À racheter ») avec un bouton panier. |
 | **Scanner** | Mode code-barres (Open Food Facts, sans IA) avec formulaire de confirmation. Mode photo ticket ou frigo (Gemini Vision) avec liste de validation à cocher avant un ajout groupé. Les dates de péremption sont toujours saisies à la main. |
-| **Recettes** | Sous-onglet **Générer** : 3 recettes IA à partir du stock, avec Anti-Gaspi, nombre de personnes (1 à 12, dernier choix mémorisé), thème (Viande, Poisson, Légumes, Végétarien, Féculents), jusqu'à 5 **produits imposés avec leur quantité** (prioritaires sur tous les autres filtres sauf les ustensiles ; quantité pré-remplie avec tout le stock, jamais plus que le stock, vide = libre ; une recette qui en oublie un est écartée), temps (jusqu'aux recettes longues avec marinade de 24 h), difficulté (Simple ou Élaborée) et envie libre. L'IA privilégie le Frigo (Congélateur en dernier), reprend les noms exacts de ton inventaire (« Curry rouge »), donne les épices en cuillères et n'utilise que les ustensiles cochés. Elle ne repropose jamais une recette déjà vue. Sous-onglet **Mes recettes** : recettes sauvegardées et créées à la main, adaptables au nombre de personnes. Sous-onglet **Historique** : les 200 dernières recettes générées. Sur chaque recette : « Cuisiné (rapide) » ou « Cuisiné (ajuster) », et la dernière cuisson peut être annulée pendant 24 h. |
+| **Recettes** | Sous-onglet **Générer** : 3 recettes IA à partir du stock, avec Anti-Gaspi, nombre de personnes (1 à 12, dernier choix mémorisé), thème (Viande, Poisson, Légumes, Végétarien, Féculents), jusqu'à 5 **produits imposés avec leur quantité** (prioritaires sur tous les autres filtres sauf les ustensiles ; quantité pré-remplie avec tout le stock, jamais plus que le stock, vide = libre ; une recette qui en oublie un est écartée), temps actif maximum, **marinade longue** (4 h à 48 h) et **cuisson longue** (2 h à 8 h) combinables, difficulté (Simple ou Élaborée) et envie libre. L'IA privilégie le Frigo (Congélateur en dernier), reprend les noms exacts de ton inventaire (« Curry rouge »), donne les épices en cuillères et n'utilise que les ustensiles cochés. Elle ne repropose jamais une recette déjà cuisinée ou enregistrée (une recette générée mais jamais cuisinée peut revenir). Chaque recette affiche ses temps : actif, marinade, cuisson, total. Sous-onglet **Mes recettes** : recettes sauvegardées et créées à la main, adaptables au nombre de personnes. Sous-onglet **Historique** : les 200 dernières recettes **cuisinées**, avec les doses réellement utilisées (recuisiner une recette met juste sa date à jour). Sur chaque recette : « Cuisiné (rapide) » ou « Cuisiné (ajuster) », et la dernière cuisson peut être annulée pendant 24 h. |
 | **Courses** | Bouton « Ajouter » : nouveau produit, ou **depuis l'inventaire** (plusieurs produits cochés, épuisés en premier, recherche sans accents, quantité et unité modifiables pour chacun, produits déjà à acheter cachés). Aussi depuis l'icône panier d'un article épuisé, cases à cocher, et « Ranger » : les produits cochés passent dans l'inventaire. |
 | **Réglages** | Clé API (saisie masquée, test, suppression, choix du modèle), rappels à 9h00 deux jours avant la date, ustensiles de cuisine à cocher, sons personnels choisis sur le téléphone pour 4 moments (recette lancée, recette cuisinée, produit ajouté, suppression ; silence par défaut), export et import JSON avec fusion sans doublon. |
 
@@ -52,8 +52,8 @@ Frigapp/
 │   │   └── settings/                 Clé API, notifications, sauvegarde
 │   ├── database/                     Accès aux données (requêtes préparées)
 │   │   ├── Database.ts               Connexion unique, application des migrations
-│   │   ├── Migrations.ts             Schéma versionné (version 2 : personnes, historique)
-│   │   ├── RecipeHistoryRepository.ts Historique des recettes générées
+│   │   ├── Migrations.ts             Schéma versionné (v2 : personnes, historique ; v3 : marinade, cuisson)
+│   │   ├── RecipeHistoryRepository.ts Historique des recettes cuisinées
 │   │   ├── PantryRepository.ts
 │   │   ├── RecipeRepository.ts
 │   │   ├── ShoppingRepository.ts
@@ -97,7 +97,7 @@ Frigapp/
 
 - `pantry_items` : inventaire. Les zones, unités et booléens sont protégés par des contraintes `CHECK`.
 - `saved_recipes` : recettes enregistrées (nombre de personnes 1 à 12, temps actif et total, ingrédients et étapes en JSON).
-- `recipe_history` : recettes générées par l'IA (200 dernières), pour ne jamais les reproposer.
+- `recipe_history` : recettes cuisinées (200 dernières), pour ne pas les reproposer.
 - `shopping_items` : liste de courses (lien facultatif vers l'article d'origine).
 - `app_settings` : réglages non sensibles (rappels, modèle IA, sons, ustensiles, personnes par défaut, dernière cuisson annulable).
 
@@ -209,7 +209,7 @@ git push
 - **Après les courses** : Scanner, mode photo, puis photographie le ticket. Décoche les erreurs, corrige les noms et valide. Renseigne ensuite les dates dans l'inventaire.
 - **Ce soir, quoi cuisiner ?** : Recettes IA, Anti-Gaspi activé, 30 min, « Végétarien », puis Générer. Une fois le plat préparé, appuie sur « Cuisiné (rapide) » : le stock est mis à jour, et les produits épuisés peuvent être ajoutés aux courses.
 - **Ma recette perso** : Recettes, Mes recettes, Nouvelle recette. Ajoute les ingrédients « Depuis l'inventaire » (ils sont reliés à tes produits) ou en « Ingrédient libre ». Après l'avoir cuisinée avec 300 g de pâtes au lieu de 250 g : « Cuisiné (ajuster) », change la dose, puis « Déduire du stock ».
-- **Plat mijoté pour 6** : Générer, 6 personnes, thème Viande, produit imposé « Joue de bœuf » avec 1,2 kg, temps « Long (marinade) », Élaborée. Après la cuisson, si tu t'es trompé de recette : « Annuler » dans le bandeau en haut de l'écran Recettes.
+- **Plat mijoté pour 6** : Générer, 6 personnes, thème Viande, produit imposé « Joue de bœuf » avec 1,2 kg, marinade longue et cuisson longue, Élaborée. Après la cuisson, si tu t'es trompé de recette : « Annuler » dans le bandeau en haut de l'écran Recettes.
 - **Préparer les courses** : Courses, Ajouter, Depuis l'inventaire. Coche le beurre et le lait (les épuisés sont en haut), ajuste les quantités, puis Ajouter. Après les courses, coche-les et « Ranger » : ce sont les mêmes produits de l'inventaire qui sont réapprovisionnés.
 - **Retrouver un produit** : Inventaire, tape « creme » dans la recherche : « Crème fraîche » apparaît, quelle que soit sa zone.
 - **Changer de téléphone** : Réglages, Exporter (envoie le fichier sur Drive par exemple). Sur le nouveau téléphone : Réglages, Importer.
@@ -230,7 +230,7 @@ git push
 | Images distantes | Seules les URL HTTPS d'Open Food Facts sont acceptées. |
 | Messages d'erreur | Seuls des messages rédigés pour l'utilisateur sont affichés. Les détails techniques ne sont journalisés qu'en mode développement. |
 | Requêtes bloquées | Délai maximum sur chaque appel réseau (15 s, 90 s pour l'IA). |
-| Déduction du stock | Calcul en transaction (tout ou rien), stock relu au moment de valider, jamais sous zéro, articles permanents jamais déduits, unités incompatibles signalées au lieu d'être devinées. Un reste de 25 % ou moins de la dose est retiré (jamais pour les produits à l'unité). Cuillères converties : c. à c. = 2 g ou 5 ml, c. à s. = 6 g ou 15 ml. Annulation : quantités retirées rajoutées au stock actuel, une seule fois, 24 h maximum, produits supprimés ignorés. |
+| Déduction du stock | Calcul en transaction (tout ou rien), stock relu au moment de valider, jamais sous zéro, articles permanents jamais déduits, unités incompatibles signalées au lieu d'être devinées. Un reste de 25 % ou moins de la dose est retiré (jamais pour les produits à l'unité). Cuillères converties : c. à c. = 2 g ou 5 ml, c. à s. = 6 g ou 15 ml. Annulation : quantités retirées rajoutées au stock actuel et historique rétabli (entrée retirée ou date précédente remise), une seule fois, 24 h maximum, produits supprimés ignorés. |
 | Génération IA | Thème, ustensiles et difficulté choisis dans des listes fixes (aucun texte libre ajouté au message, hors « envie » bornée à 200 caractères). Titres déjà vus nettoyés, limités à 150 et envoyés en JSON. Réponse validée et unités normalisées ; une recette au titre déjà connu est retirée. |
 | Sécurité alimentaire | Les produits déjà périmés ne sont jamais proposés à l'IA pour une recette. |
 | Sauvegarde Android | `allowBackup: false` : la base n'est pas copiée par la sauvegarde système. L'export JSON est volontaire. |

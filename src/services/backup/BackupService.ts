@@ -45,6 +45,8 @@ async function buildBackup(): Promise<BackupFile> {
       title: r.title,
       prep_time_minutes: r.prepTimeMinutes,
       total_time_minutes: r.totalTimeMinutes,
+      marinade_minutes: r.marinadeMinutes,
+      cooking_minutes: r.cookingMinutes,
       servings: r.servings,
       ingredients: r.ingredients.map((i) => ({ name: i.name, quantity_used: i.quantityUsed, unit: i.unit })),
       steps: r.steps,

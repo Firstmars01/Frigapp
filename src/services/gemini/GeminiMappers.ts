@@ -19,6 +19,8 @@ const RecipesSchema = z.array(
   z.object({
     title: z.string(),
     prep_time_minutes: z.number(),
+    marinade_minutes: z.number().optional(),
+    cooking_minutes: z.number().optional(),
     total_time_minutes: z.number().optional(),
     urgency_score: z.number(),
     ingredients_used: z.array(
@@ -67,6 +69,17 @@ export function toDetectedItems(raw: unknown): DetectedItem[] {
 }
 
 /**
+ * Lit une durée facultative renvoyée par l'IA.
+ * @param value minutes, ou absent
+ * @param max durée maximale
+ * @returns minutes entières bornées, ou null si absente ou nulle
+ */
+function optionalMinutes(value: number | undefined, max: number): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return clampInt(value, 1, max);
+}
+
+/**
  * Valide les recettes et écarte celles qui utilisent un ingrédient absent de l'inventaire.
  * @param raw JSON renvoyé par l'IA
  * @param availableIds identifiants réellement envoyés à l'IA
@@ -91,6 +104,8 @@ export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>, serv
         title: sanitizeText(recipe.title, LIMITS.recipeTitleMax),
         servings,
         prepTimeMinutes,
+        marinadeMinutes: optionalMinutes(recipe.marinade_minutes, LIMITS.marinadeMaxMinutes),
+        cookingMinutes: optionalMinutes(recipe.cooking_minutes, LIMITS.cookingMaxMinutes),
         totalTimeMinutes: clampInt(recipe.total_time_minutes ?? prepTimeMinutes, prepTimeMinutes, LIMITS.totalTimeMaxMinutes),
         urgencyScore: clampInt(recipe.urgency_score, 0, 100),
         ingredientsUsed: ingredients,

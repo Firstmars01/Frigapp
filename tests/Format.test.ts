@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, formatRecipeTimes } from '@/utils/Format';
+import { formatDuration, formatRecipeTimeline } from '@/utils/Format';
 
 test('durées lisibles', () => {
   assert.equal(formatDuration(45), '45 min');
@@ -12,9 +12,8 @@ test('durées lisibles', () => {
   assert.equal(formatDuration(1460), '24 h 20');
 });
 
-test('temps actif et total : le total n apparaît que s il est plus long', () => {
-  assert.equal(formatRecipeTimes(20, 1460), '20 min actif, 24 h 20 au total');
-  assert.equal(formatRecipeTimes(30, 30), '30 min');
-  assert.equal(formatRecipeTimes(30, null), '30 min');
-  assert.equal(formatRecipeTimes(null, null), '');
+test('détail des temps : actif, marinade, cuisson, total ; parties vides omises', () => {
+  assert.equal(formatRecipeTimeline({ prep: 30, marinade: 720, cooking: 240, total: 990 }), 'Actif 30 min, marinade 12 h, cuisson 4 h, total 16 h 30');
+  assert.equal(formatRecipeTimeline({ prep: 20, marinade: null, cooking: 0, total: 20 }), 'Actif 20 min');
+  assert.equal(formatRecipeTimeline({ prep: null, marinade: null, cooking: null, total: null }), '');
 });
