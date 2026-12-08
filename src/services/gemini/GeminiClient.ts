@@ -138,19 +138,21 @@ export async function listModels(apiKey: string): Promise<string[]> {
 }
 
 /**
- * Classe les modèles du plus fiable au moins fiable pour l'offre gratuite :
- * d'abord les "flash-lite" (quotas gratuits les plus larges, moins surchargés),
- * puis les "flash", puis les autres ; à groupe égal, la version la plus récente d'abord.
+ * Classe les modèles du meilleur au moins bon parmi ceux de l'offre gratuite :
+ * d'abord les "flash" (les plus intelligents en gratuit), stables puis préversions,
+ * puis les "flash-lite" (plus légers, en secours), et les "pro" en dernier (payants) ;
+ * à groupe égal, la version la plus récente d'abord.
  * @param models modèles disponibles
  * @returns modèles triés
  */
 export function rankModels(models: string[]): string[] {
   const version = (name: string): number => Number(/^gemini-(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? 0);
   const group = (name: string): number => {
-    if (/-flash-lite$/.test(name)) return 0;
-    if (/-flash$/.test(name)) return 1;
-    if (name.includes('flash')) return 2;
-    return 3;
+    if (/-flash$/.test(name)) return 0;
+    if (name.includes('flash') && !name.includes('flash-lite')) return 1;
+    if (/-flash-lite$/.test(name)) return 2;
+    if (name.includes('flash-lite')) return 3;
+    return 4;
   };
   return [...models].sort((a, b) => group(a) - group(b) || version(b) - version(a));
 }

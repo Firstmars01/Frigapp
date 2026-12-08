@@ -60,4 +60,5 @@ export const SETTING_KEYS = {
   utensils: 'utensils',
   recipeServings: 'recipe_servings',
   geminiModel: 'gemini_model',
+  geminiModelManual: 'gemini_model_manual',
 } as const;

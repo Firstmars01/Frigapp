@@ -27,7 +27,8 @@ Tu proposes exactement 3 recettes réalistes, en français.
 Règles strictes :
 - Utilise UNIQUEMENT les ingrédients de l'inventaire fourni. Seuls l'eau et le sel peuvent être ajoutés en plus, avec "item_id": null.
 - Pour chaque ingrédient de l'inventaire, "item_id" est l'id exact de l'inventaire et "name" son nom exact, recopié tel quel (ex : "Curry rouge", jamais seulement "curry"). Utilise aussi ce nom exact dans les étapes. Ceci vaut pour toutes les épices et tous les condiments.
-- "quantity_used" est exprimée dans la MÊME unité que l'inventaire et ne dépasse pas la quantité disponible. Exception : pour les produits de la zone "Épices & Condiments", exprime la quantité en "c. à c." ou "c. à s." (cuillères rases, demi-cuillères possibles). Pour un article permanent (quantite null), indique une quantité raisonnable.
+- Unités de "quantity_used" : pour un produit en g ou kg, exprime TOUJOURS la quantité en "g" (ex : la moitié de 1 kg = 500 avec "g", jamais 500 "kg"). Pour un produit en ml, cl ou L, exprime-la TOUJOURS en "ml". Pour un produit en "unité" ou "pincée", garde son unité. Pour les produits de la zone "Épices & Condiments", utilise "c. à c." ou "c. à s." (cuillères rases, demi-cuillères possibles).
+- "quantity_used" ne dépasse jamais la quantité disponible (convertis : 1 kg = 1000 g, 1 L = 1000 ml). Pour un article permanent (quantite null), indique une quantité raisonnable.
 - Les quantités correspondent au nombre de personnes demandé.
 - "prep_time_minutes" est le temps actif (ce que fait le cuisinier). "marinade_minutes" est la durée de marinade (0 s'il n'y en a pas). "cooking_minutes" est la durée de cuisson. "total_time_minutes" est le temps total, marinade, repos et cuisson compris (supérieur ou égal au temps actif).
 - "urgency_score" (0 à 100) mesure à quel point la recette utilise des ingrédients proches de leur date de péremption.

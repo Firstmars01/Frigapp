@@ -79,7 +79,7 @@ export function ApiKeySection() {
    * @param model nom du modèle
    */
   const chooseModel = (model: string) => {
-    GeminiService.selectModel(model)
+    GeminiService.selectModel(model, true)
       .then(() => setCurrentModel(model))
       .catch(() => Alert.alert('Erreur', 'Choix du modèle impossible.'));
   };

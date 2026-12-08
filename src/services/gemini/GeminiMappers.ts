@@ -5,8 +5,9 @@
  */
 import { z } from 'zod';
 import { LIMITS } from '@/constants/Config';
-import type { DetectedItem } from '@/types/Pantry';
+import type { DetectedItem, PantryItem } from '@/types/Pantry';
 import type { GeneratedRecipe, RecipeIngredient } from '@/types/Recipe';
+import { fixIngredientQuantity } from '@/utils/IngredientSanity';
 import { isCategory, parseQuantity, sanitizeText } from '@/utils/Sanitize';
 import { normalizeRecipeUnit, normalizeUnit } from '@/utils/UnitConversion';
 import { GeminiError } from '@/services/gemini/GeminiClient';
@@ -82,23 +83,29 @@ function optionalMinutes(value: number | undefined, max: number): number | null 
 /**
  * Valide les recettes et écarte celles qui utilisent un ingrédient absent de l'inventaire.
  * @param raw JSON renvoyé par l'IA
- * @param availableIds identifiants réellement envoyés à l'IA
+ * @param items produits réellement envoyés à l'IA
  * @param servings nombre de personnes demandé
  * @returns recettes fiables
  */
-export function toGeneratedRecipes(raw: unknown, availableIds: Set<number>, servings: number): GeneratedRecipe[] {
+export function toGeneratedRecipes(raw: unknown, items: PantryItem[], servings: number): GeneratedRecipe[] {
+  const itemsById = new Map(items.map((item) => [item.id, item]));
   const parsed = RecipesSchema.safeParse(raw);
   if (!parsed.success) throw new GeminiError('bad_response', "Réponse de l'IA inattendue. Réessaie.");
 
   return parsed.data
     .map((recipe) => {
-      const ingredients: RecipeIngredient[] = recipe.ingredients_used.map((entry) => ({
-        itemId: typeof entry.item_id === 'number' && availableIds.has(entry.item_id) ? entry.item_id : null,
-        name: sanitizeText(entry.name, LIMITS.nameMax),
-        quantityUsed: parseQuantity(entry.quantity_used) ?? 0,
-        // Unité ramenée à une écriture connue (c. à s., g...) pour la déduction du stock
-        unit: normalizeRecipeUnit(entry.unit) ?? sanitizeText(entry.unit, 20),
-      }));
+      const ingredients: RecipeIngredient[] = recipe.ingredients_used.map((entry) => {
+        const item = typeof entry.item_id === 'number' ? (itemsById.get(entry.item_id) ?? null) : null;
+        const ingredient: RecipeIngredient = {
+          itemId: item?.id ?? null,
+          name: sanitizeText(entry.name, LIMITS.nameMax),
+          quantityUsed: parseQuantity(entry.quantity_used) ?? 0,
+          // Unité ramenée à une écriture connue (c. à s., g...) pour la déduction du stock
+          unit: normalizeRecipeUnit(entry.unit) ?? sanitizeText(entry.unit, 20),
+        };
+        // Corrige les erreurs d'unité ("500 kg" au lieu de 500 g) et les dépassements de stock
+        return fixIngredientQuantity(ingredient, item);
+      });
       const prepTimeMinutes = clampInt(recipe.prep_time_minutes, 1, LIMITS.prepTimeMaxMinutes);
       return {
         title: sanitizeText(recipe.title, LIMITS.recipeTitleMax),

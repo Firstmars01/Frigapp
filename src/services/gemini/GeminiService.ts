@@ -9,6 +9,7 @@ import * as SettingsRepository from '@/database/SettingsRepository';
 import type { DetectedItem, PantryItem } from '@/types/Pantry';
 import type { GeneratedRecipe, RecipePromptContext, RecipeRequest } from '@/types/Recipe';
 import { isValidModelName } from '@/utils/Sanitize';
+import { parseEnabledSetting, serializeEnabledSetting } from '@/utils/SettingValues';
 import { getApiKey, normalizeApiKey, saveApiKey } from '@/services/ApiKeyStore';
 import {
   GeminiError,
@@ -48,24 +49,60 @@ export async function getSelectedModel(): Promise<string | null> {
 }
 
 /**
- * Enregistre le modèle choisi par l'utilisateur.
+ * Enregistre le modèle à utiliser.
  * @param model nom du modèle
+ * @param manual vrai si l'utilisateur l'a choisi lui-même dans les Réglages (plus de choix automatique)
  */
-export async function selectModel(model: string): Promise<void> {
+export async function selectModel(model: string, manual = false): Promise<void> {
   if (!isValidModelName(model)) throw new GeminiError('model', 'Nom de modèle invalide.');
   await SettingsRepository.setSetting(SETTING_KEYS.geminiModel, model);
+  await SettingsRepository.setSetting(SETTING_KEYS.geminiModelManual, serializeEnabledSetting(manual));
 }
 
 /**
- * Trouve un modèle qui répond réellement, en commençant par le modèle actuel,
- * puis dans l'ordre de fiabilité (flash-lite d'abord), et l'enregistre.
+ * Indique si l'utilisateur a choisi son modèle lui-même.
+ * @returns vrai si choix manuel
+ */
+async function isManualModel(): Promise<boolean> {
+  return parseEnabledSetting(await SettingsRepository.getSetting(SETTING_KEYS.geminiModelManual), false);
+}
+
+// Vérification du meilleur modèle gratuit : une fois par lancement de l'app
+let bestModelChecked = false;
+
+/**
+ * Passe au meilleur modèle gratuit disponible s'il a changé (nouveau modèle Google, ancien
+ * réglage sur un modèle plus faible). Sans effet si l'utilisateur a choisi son modèle.
+ * @param apiKey clé de l'utilisateur
+ * @param current modèle actuel
+ * @returns modèle à utiliser
+ */
+async function upgradeModelIfBetter(apiKey: string, current: string): Promise<string> {
+  if (bestModelChecked || (await isManualModel())) return current;
+  bestModelChecked = true;
+  try {
+    const best = rankModels(await listModels(apiKey))[0];
+    if (best && best !== current && (await probeModel(apiKey, best))) {
+      await selectModel(best);
+      return best;
+    }
+  } catch {
+    // Vérification facultative : en cas d'échec, on garde le modèle actuel
+  }
+  return current;
+}
+
+/**
+ * Trouve un modèle qui répond réellement, en commençant par le modèle choisi à la main s'il
+ * y en a un, puis du meilleur au moins bon modèle gratuit, et l'enregistre.
  * @param apiKey clé de l'utilisateur
  * @param models modèles disponibles
  * @param exclude modèle à ne pas retenter (celui qui vient d'échouer)
  * @returns modèle retenu, ou null si aucun ne répond
  */
 async function findWorkingModel(apiKey: string, models: string[], exclude?: string): Promise<string | null> {
-  const current = await getSelectedModel();
+  // Un modèle choisi à la main reste prioritaire ; sinon, le meilleur modèle gratuit d'abord
+  const current = (await isManualModel()) ? await getSelectedModel() : null;
   const ranked = rankModels(models);
   const ordered = current && models.includes(current) ? [current, ...ranked.filter((m) => m !== current)] : ranked;
   const candidates = ordered.filter((model) => model !== exclude).slice(0, MAX_PROBES);
@@ -113,7 +150,8 @@ export async function testStoredKey(): Promise<KeyCheckResult> {
 async function resolveConfig(): Promise<{ apiKey: string; model: string }> {
   const apiKey = await getApiKey();
   if (!apiKey) throw new GeminiError('no_key', 'Aucune clé API : ajoute ta clé Gemini dans les Réglages.');
-  const model = (await getSelectedModel()) ?? (await findWorkingModel(apiKey, await listModels(apiKey)));
+  const stored = await getSelectedModel();
+  const model = stored ? await upgradeModelIfBetter(apiKey, stored) : await findWorkingModel(apiKey, await listModels(apiKey));
   if (!model) throw new GeminiError('server', 'Aucun modèle Gemini ne répond pour le moment. Réessaie plus tard.');
   return { apiKey, model };
 }
@@ -184,7 +222,7 @@ export async function generateRecipes(
       temperature: 0.7,
     }),
   );
-  const recipes = toGeneratedRecipes(raw, new Set(items.map((item) => item.id)), request.servings);
+  const recipes = toGeneratedRecipes(raw, items, request.servings);
   if (recipes.length === 0) {
     throw new GeminiError('bad_response', "L'IA a proposé des ingrédients absents de ton stock. Relance la génération.");
   }

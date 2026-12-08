@@ -79,5 +79,8 @@ test('consignes : noms exacts de l inventaire et cuillères pour les épices', (
   assert.match(RECIPES_SYSTEM_PROMPT, /c\. à c\./);
   assert.match(RECIPES_SYSTEM_PROMPT, /total_time_minutes/);
   assert.match(RECIPES_SYSTEM_PROMPT, /marinade_minutes/);
+  // Poids toujours en g, volumes en ml : évite les "500 kg" au lieu de 500 g
+  assert.match(RECIPES_SYSTEM_PROMPT, /TOUJOURS la quantité en "g"/);
+  assert.match(RECIPES_SYSTEM_PROMPT, /TOUJOURS en "ml"/);
   assert.match(RECIPES_SYSTEM_PROMPT, /cooking_minutes/);
 });
