@@ -13,7 +13,7 @@ import type { ShoppingDraft } from '@/types/Shopping';
 import { buildShoppingInputs, type ShoppingSelection } from '@/utils/ShoppingSelection';
 import { roundQuantity } from '@/utils/Sanitize';
 import { convertQuantity } from '@/utils/UnitConversion';
-import { refreshSilently } from '@/services/NotificationService';
+import { onStockChanged } from '@/services/StockEvents';
 import { validateShoppingDraft } from '@/services/PantryValidation';
 
 /**
@@ -115,6 +115,6 @@ export async function storeCheckedItems(): Promise<number> {
       await ShoppingRepository.remove(line.id);
     }
   });
-  await refreshSilently();
+  await onStockChanged();
   return checked.length;
 }

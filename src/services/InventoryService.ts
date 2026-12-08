@@ -8,7 +8,7 @@ import * as PantryRepository from '@/database/PantryRepository';
 import type { PantryItem, PantryItemDraft } from '@/types/Pantry';
 import { roundQuantity } from '@/utils/Sanitize';
 import { LIMITS } from '@/constants/Config';
-import { refreshSilently } from '@/services/NotificationService';
+import { onStockChanged } from '@/services/StockEvents';
 import { validatePantryDraft } from '@/services/PantryValidation';
 
 /**
@@ -18,7 +18,7 @@ import { validatePantryDraft } from '@/services/PantryValidation';
  */
 export async function addItem(draft: PantryItemDraft): Promise<number> {
   const id = await PantryRepository.insert(validatePantryDraft(draft));
-  await refreshSilently();
+  await onStockChanged();
   return id;
 }
 
@@ -33,7 +33,7 @@ export async function addItemsBatch(drafts: PantryItemDraft[]): Promise<number> 
   await runInTransaction(async () => {
     for (const input of inputs) await PantryRepository.insert(input);
   });
-  await refreshSilently();
+  await onStockChanged();
   return inputs.length;
 }
 
@@ -44,7 +44,7 @@ export async function addItemsBatch(drafts: PantryItemDraft[]): Promise<number> 
  */
 export async function updateItem(id: number, draft: PantryItemDraft): Promise<void> {
   await PantryRepository.update(id, validatePantryDraft(draft));
-  await refreshSilently();
+  await onStockChanged();
 }
 
 /**
@@ -56,7 +56,7 @@ export async function stepQuantity(item: PantryItem, direction: 1 | -1): Promise
   const next = roundQuantity(item.quantity + direction * UNIT_STEPS[item.unit]);
   const bounded = Math.min(LIMITS.quantityMax, Math.max(0, next));
   await PantryRepository.updateQuantity(item.id, bounded);
-  await refreshSilently();
+  await onStockChanged();
 }
 
 /**
@@ -65,5 +65,5 @@ export async function stepQuantity(item: PantryItem, direction: 1 | -1): Promise
  */
 export async function deleteItem(id: number): Promise<void> {
   await PantryRepository.remove(id);
-  await refreshSilently();
+  await onStockChanged();
 }

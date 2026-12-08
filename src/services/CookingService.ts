@@ -15,7 +15,7 @@ import { buildCookLines, computeDeductions, type CookLine } from '@/utils/CookPl
 import { UserFacingError } from '@/utils/Errors';
 import { sanitizeText } from '@/utils/Sanitize';
 import { buildLastCook, computeRestores, parseLastCook, type HistoryChange, type LastCook } from '@/utils/UndoPlan';
-import { refreshSilently } from '@/services/NotificationService';
+import { onStockChanged } from '@/services/StockEvents';
 
 /** Bilan affiché après la déduction. */
 export interface CookResult {
@@ -113,7 +113,7 @@ export async function cookLines(lines: CookLine[], recipe: CookedRecipe): Promis
     result.invalid = plan.invalid;
     result.emptied = plan.emptied;
   });
-  await refreshSilently();
+  await onStockChanged();
   notifyLastCook();
   return result;
 }
@@ -152,7 +152,7 @@ export async function undoLastCook(): Promise<number> {
     if (lastCook.history) await revertHistory(lastCook.history);
     await SettingsRepository.setSetting(SETTING_KEYS.lastCook, '');
   });
-  await refreshSilently();
+  await onStockChanged();
   notifyLastCook();
   return restored;
 }

@@ -2,8 +2,8 @@
   "expo": {
     "name": "Frigapp",
     "slug": "frigapp",
-    "version": "1.0.7",
-    "orientation": "portrait",
+    "version": "1.0.8",
+    "orientation": "default",
     "scheme": "frigapp",
     "userInterfaceStyle": "automatic",
     "platforms": [
@@ -11,7 +11,7 @@
     ],
     "android": {
       "package": "com.frigapp.app",
-      "versionCode": 8,
+      "versionCode": 9,
       "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA",
@@ -56,7 +56,25 @@
       "expo-status-bar",
       "@react-native-community/datetimepicker",
       "expo-font",
-      "./plugins/WithReleaseSigning"
+      "./plugins/WithReleaseSigning",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Expiry",
+              "label": "Frigapp - Péremptions",
+              "description": "Produits à utiliser vite (périmés ou dans 3 jours).",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "icon": "./assets/icon.png"
   }

@@ -4,11 +4,13 @@
  * Les recettes générées restent affichées tant que l'app est ouverte (pas de nouvel appel IA).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { LIMITS } from '@/constants/Config';
+import { SIDE_COLUMN_WIDTH } from '@/constants/Layout';
 import { useApiKey } from '@/hooks/useApiKey';
 import { useCooking } from '@/hooks/useCooking';
+import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { useSessionState } from '@/hooks/useSessionState';
 import * as RecipePreferencesService from '@/services/RecipePreferencesService';
 import * as RecipeService from '@/services/RecipeService';
@@ -16,6 +18,7 @@ import { playSound } from '@/services/SoundService';
 import type { GeneratedRecipe, RecipeRequest } from '@/types/Recipe';
 import { toUserMessage } from '@/utils/Errors';
 import { AppButton } from '@/components/common/AppButton';
+import { DetailPanel } from '@/components/common/DetailPanel';
 import { EmptyState } from '@/components/common/EmptyState';
 import { CookAdjustModal } from '@/components/recipes/CookAdjustModal';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
@@ -49,6 +52,7 @@ export function RecipeGenerator() {
   const [saved, setSaved] = useSessionState<Set<number>>('recipes.saved', new Set());
   const [loading, setLoading] = useState(false);
   const { cookQuick, openAdjust, adjustModalProps } = useCooking();
+  const { twoColumns } = useLayoutMode();
 
   // Vrai dès que l'utilisateur change le nombre de personnes : la valeur enregistrée ne l'écrase plus
   const servingsTouched = useRef(false);
@@ -126,10 +130,8 @@ export function RecipeGenerator() {
     );
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <RecipeFilters request={request} loading={loading} onChange={changeRequest} onGenerate={() => void generate()} />
-      {recipes.map((recipe, index) => (
+  const filters = <RecipeFilters request={request} loading={loading} onChange={changeRequest} onGenerate={() => void generate()} />;
+  const cards = recipes.map((recipe, index) => (
         <RecipeCard
           key={`${recipe.title}-${index}`}
           recipe={recipe}
@@ -139,7 +141,25 @@ export function RecipeGenerator() {
           onAdjustCook={() => openAdjust(RecipeService.toCookedRecipe(recipe), markCooked(index))}
           onSave={() => void save(index)}
         />
-      ))}
+  ));
+
+  // Tablette en deux colonnes : filtres à gauche, recettes à droite
+  if (twoColumns) {
+    return (
+      <View style={styles.row}>
+        <ScrollView style={styles.filtersColumn} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {filters}
+        </ScrollView>
+        <DetailPanel emptyText="Choisis tes filtres puis « Générer 3 recettes ».">{cards.length > 0 ? cards : null}</DetailPanel>
+        <CookAdjustModal {...adjustModalProps} />
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {filters}
+      {cards}
       <CookAdjustModal {...adjustModalProps} />
     </ScrollView>
   );
@@ -147,4 +167,6 @@ export function RecipeGenerator() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 40 },
+  row: { flex: 1, flexDirection: 'row' },
+  filtersColumn: { width: SIDE_COLUMN_WIDTH, flexGrow: 0 },
 });

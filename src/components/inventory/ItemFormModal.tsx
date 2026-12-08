@@ -29,6 +29,8 @@ interface ItemFormModalProps {
   notice?: string | null;
   onClose: () => void;
   onSubmit: (draft: PantryItemDraft) => Promise<void>;
+  // "panel" sur tablette en deux colonnes : formulaire affiché à droite de la liste
+  presentation?: 'modal' | 'panel';
 }
 
 /**
@@ -36,7 +38,7 @@ interface ItemFormModalProps {
  * @param props visibilité, titre, valeurs initiales, message d'info, actions
  * @returns élément
  */
-export function ItemFormModal({ visible, title, initial, notice, onClose, onSubmit }: ItemFormModalProps) {
+export function ItemFormModal({ visible, title, initial, notice, onClose, onSubmit, presentation = 'modal' }: ItemFormModalProps) {
   const styles = useThemedStyles(createStyles);
   const [draft, setDraft] = useState<PantryItemDraft>(initial);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export function ItemFormModal({ visible, title, initial, notice, onClose, onSubm
       visible={visible}
       title={title}
       onClose={onClose}
+      presentation={presentation}
       footer={<AppButton label="Enregistrer" icon="checkmark" variant="primary" loading={saving} onPress={() => void submit()} />}
     >
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}

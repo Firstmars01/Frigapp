@@ -1,6 +1,7 @@
 /**
  * Fichier : RecipeCard.tsx
- * Rôle : fiche d'une recette générée, avec les boutons "Cuisiné" (rapide / ajuster) et "Sauvegarder".
+ * Rôle : fiche d'une recette générée, avec les boutons "Cuisiné" (rapide / ajuster), "Sauvegarder"
+ * et "Partager".
  */
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,6 +11,7 @@ import type { GeneratedRecipe } from '@/types/Recipe';
 import { AppButton } from '@/components/common/AppButton';
 import { CookActions } from '@/components/recipes/CookActions';
 import { RecipeDetails } from '@/components/recipes/RecipeDetails';
+import { shareRecipe } from '@/components/recipes/ShareRecipe';
 import { formatRecipeTimeline, timesOf } from '@/utils/Format';
 
 interface RecipeCardProps {
@@ -48,6 +50,12 @@ export function RecipeCard({ recipe, cooked, saved, onQuickCook, onAdjustCook, o
           icon={saved ? 'bookmark' : 'bookmark-outline'}
           disabled={saved}
           onPress={onSave}
+        />
+        <AppButton
+          label="Partager"
+          icon="share-social-outline"
+          variant="ghost"
+          onPress={() => shareRecipe({ ...recipe, ingredients: recipe.ingredientsUsed })}
         />
       </View>
     </View>

@@ -16,6 +16,12 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 | **Courses** | Bouton « Ajouter » : nouveau produit, ou **depuis l'inventaire** (plusieurs produits cochés, épuisés en premier, recherche sans accents, quantité et unité modifiables pour chacun, produits déjà à acheter cachés). Aussi depuis l'icône panier d'un article épuisé, cases à cocher, et « Ranger » : les produits cochés passent dans l'inventaire. |
 | **Réglages** | Clé API (saisie masquée, test, suppression ; l'app choisit automatiquement le meilleur modèle Gemini gratuit, un « flash » plutôt qu'un « flash-lite », et le met à jour à chaque lancement, sauf si tu choisis un modèle à la main), rappels à 9h00 deux jours avant la date, ustensiles de cuisine à cocher, sons personnels choisis sur le téléphone pour 4 moments (recette lancée, recette cuisinée, produit ajouté, suppression ; silence par défaut), export et import JSON avec fusion sans doublon. |
 
+## Widget et tablette
+
+- **Widget « Frigapp - Péremptions »** : appui long sur l'écran d'accueil Android, puis *Widgets*, puis *Frigapp*. Il affiche le nombre de produits à utiliser vite (périmés ou dans 3 jours) et les 3 plus urgents. Un appui ouvre l'app. Il se met à jour après chaque changement du stock dans l'app, et toutes les 30 minutes au minimum. Attention : les noms de produits sont visibles sur ton écran d'accueil.
+- **Tablette** : l'écran peut tourner (le téléphone reste en portrait). En largeur suffisante (840 dp), deux colonnes : Inventaire (liste, et formulaire à droite), Générer (filtres, et recettes à droite), Mes recettes et Historique (liste, et détail à droite). Courses, Réglages et Scanner restent sur une colonne centrée. Les fenêtres deviennent des boîtes centrées.
+- **Partager une recette** : bouton de partage sur chaque recette (générée, enregistrée ou de l'historique). Le texte complet part par SMS, WhatsApp, e-mail...
+
 ## Technologies
 
 - React Native avec **Expo SDK 58**, TypeScript strict, Expo Router (onglets)
@@ -24,6 +30,8 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 - `expo-file-system`, `expo-sharing`, `expo-document-picker` (sauvegarde)
 - `@react-native-community/datetimepicker` (calendrier natif Android)
 - `expo-audio` (lecture des sons personnels)
+- `expo-screen-orientation` (portrait sur téléphone, rotation libre sur tablette)
+- `react-native-android-widget` (widget d'écran d'accueil)
 - `zod` (validation des réponses IA et des fichiers importés)
 - API publique Open Food Facts, API Google Gemini (appels `fetch` directs)
 - Compilation de l'APK sur le PC (script PowerShell + caches Gradle), publication automatique en Release GitHub
@@ -32,6 +40,7 @@ Application Android personnelle de gestion d'inventaire alimentaire (frigo, cong
 
 ```
 Frigapp/
+├── index.ts                          Point d'entrée : Expo Router et gestionnaire du widget
 ├── app/                              Écrans (Expo Router)
 │   ├── _layout.tsx                   Initialisation (base, notifications), thème
 │   ├── onboarding.tsx                Saisie de la clé API au démarrage
@@ -71,6 +80,7 @@ Frigapp/
 │   │   ├── OpenFoodFactsService.ts   Recherche par code-barres
 │   │   ├── PantryValidation.ts       Validation des formulaires
 │   │   └── OnboardingState.ts        Choix « Plus tard » (session)
+│   ├── widget/                       Widget d'écran d'accueil (apparence, rafraîchissement, tâche Android)
 │   ├── hooks/                        useTheme, useFocusData, useApiKey, useCooking, usePantryItems...
 │   ├── types/                        Pantry, Recipe, Shopping
 │   ├── utils/                        Dates, nettoyage, conversions, recherche, calcul de déduction...

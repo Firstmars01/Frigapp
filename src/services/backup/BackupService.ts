@@ -13,7 +13,7 @@ import * as RecipeRepository from '@/database/RecipeRepository';
 import * as ShoppingRepository from '@/database/ShoppingRepository';
 import { nowIso, toIsoDate } from '@/utils/DateUtils';
 import { UserFacingError } from '@/utils/Errors';
-import { refreshSilently } from '@/services/NotificationService';
+import { onStockChanged } from '@/services/StockEvents';
 import { BACKUP_APP_ID, BACKUP_VERSION, BackupSchema, type BackupFile } from '@/services/backup/BackupSchema';
 import { mergePantry, mergeRecipes, mergeShopping, type ImportSummary } from '@/services/backup/BackupMerge';
 
@@ -114,6 +114,6 @@ export async function importBackup(): Promise<ImportSummary | null> {
     await mergeRecipes(backup.saved_recipes, summary);
     await mergeShopping(backup.shopping_items, summary);
   });
-  await refreshSilently();
+  await onStockChanged();
   return summary;
 }

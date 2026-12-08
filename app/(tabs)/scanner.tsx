@@ -4,6 +4,7 @@
  *  - Code-barres (gratuit, sans IA) via Open Food Facts, puis confirmation dans le formulaire ;
  *  - Photo ticket / frigo (IA Vision), puis liste de validation avant ajout groupé.
  */
+import { CENTERED_COLUMN } from '@/constants/Layout';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -215,7 +216,8 @@ export default function ScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 16, gap: 12 },
+  // Colonne centrée et limitée en largeur sur tablette
+  screen: { flex: 1, padding: 16, gap: 12, ...CENTERED_COLUMN },
   body: { flex: 1 },
   loader: { position: 'absolute', top: '45%', alignSelf: 'center' },
 });

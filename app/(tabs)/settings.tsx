@@ -2,6 +2,7 @@
  * Fichier : app/(tabs)/settings.tsx
  * Rôle : écran Réglages (clé API BYOK, rappels de péremption, sauvegarde locale).
  */
+import { CENTERED_COLUMN } from '@/constants/Layout';
 import { ScrollView, StyleSheet } from 'react-native';
 import { ApiKeySection } from '@/components/settings/ApiKeySection';
 import { BackupSection } from '@/components/settings/BackupSection';
@@ -26,5 +27,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, paddingBottom: 40 },
+  // Colonne centrée et limitée en largeur sur tablette
+  content: { padding: 16, gap: 16, paddingBottom: 40, ...CENTERED_COLUMN },
 });

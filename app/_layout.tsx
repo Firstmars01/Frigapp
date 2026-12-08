@@ -1,6 +1,7 @@
 /**
  * Fichier : app/_layout.tsx
- * Rôle : point d'entrée. Initialise la base locale et les notifications, applique le thème,
+ * Rôle : layout racine. Applique l'orientation (portrait sur téléphone), initialise la base locale
+ * et les notifications, met à jour le widget, applique le thème,
  * puis affiche la navigation (onglets + écran d'accueil de la clé API).
  */
 import { useEffect, useState } from 'react';
@@ -10,7 +11,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getDatabase } from '@/database/Database';
 import { usePalette } from '@/hooks/useTheme';
-import { configureNotifications, refreshSilently } from '@/services/NotificationService';
+import { configureNotifications } from '@/services/NotificationService';
+import { applyOrientationPolicy } from '@/services/OrientationService';
+import { onStockChanged } from '@/services/StockEvents';
 
 /**
  * Prépare la base et les notifications.
@@ -21,9 +24,10 @@ function useAppInitialization(): 'loading' | 'ready' | 'error' {
   useEffect(() => {
     (async () => {
       try {
+        void applyOrientationPolicy();
         await getDatabase();
         await configureNotifications();
-        void refreshSilently();
+        void onStockChanged();
         setState('ready');
       } catch (error) {
         if (__DEV__) console.warn(error);

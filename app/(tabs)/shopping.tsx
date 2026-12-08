@@ -2,6 +2,7 @@
  * Fichier : app/(tabs)/shopping.tsx
  * Rôle : écran Liste de courses (ajout, cochage, suppression, rangement des achats dans l'inventaire).
  */
+import { CENTERED_COLUMN } from '@/constants/Layout';
 import { useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import * as ShoppingRepository from '@/database/ShoppingRepository';
@@ -130,7 +131,8 @@ export default function ShoppingScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  // Colonne centrée et limitée en largeur sur tablette
+  screen: { flex: 1, ...CENTERED_COLUMN },
   list: { padding: 16, gap: 10, flexGrow: 1 },
   footer: { padding: 16, paddingTop: 0, gap: 8 },
 });
